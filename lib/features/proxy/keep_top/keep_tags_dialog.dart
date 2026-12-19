@@ -76,6 +76,7 @@ String protocolName(String type) => switch (type) {
   'awg' => 'Awg',
   'dnstt' => 'DNSTT',
   'ikev2-client' => 'IKEv2',
+  'sstp-client' => 'SSTP',
   'xray' => 'xray',
   '' => '?',
   _ => type[0].toUpperCase() + type.substring(1),
@@ -651,7 +652,7 @@ class KeepTagsDialog extends HookConsumerWidget {
                               heroTag: 'keep-tags-speed-test',
                               onPressed: shownLive.isEmpty && chosenLive.isEmpty ? null : speedTest,
                               tooltip: t.pages.proxies.speedTest.title,
-                              child: const Icon(Icons.speed_rounded, size: 26),
+                              child: const Icon(Icons.speed_rounded),
                             ),
                             const Gap(12),
                             FloatingActionButton(

@@ -63,8 +63,11 @@ endif
 
 # the app's commit, 7 characters as git abbreviates it, for the diagnostics report (app_diagnostics.dart)
 APP_COMMIT:=$(shell git rev-parse --short=7 HEAD 2>/dev/null)
-BUILD_ARGS=--dart-define sentry_dsn=$(SENTRY_DSN) --dart-define commit=$(APP_COMMIT)
-DISTRIBUTOR_ARGS=--skip-clean --build-target $(TARGET) --build-dart-define sentry_dsn=$(SENTRY_DSN) --build-dart-define commit=$(APP_COMMIT)
+# when the commit was made, shown next to the hash on the About page; no space and no quotes: a
+# recipe with either makes GNU make on Windows run fastforge through sh, which cannot find fastforge.bat
+APP_COMMIT_DATE:=$(shell git log -1 --format=%cd --date=format:%Y/%m/%d_%H:%M HEAD 2>/dev/null)
+BUILD_ARGS=--dart-define sentry_dsn=$(SENTRY_DSN) --dart-define commit=$(APP_COMMIT) --dart-define commit_date=$(APP_COMMIT_DATE)
+DISTRIBUTOR_ARGS=--skip-clean --build-target $(TARGET) --build-dart-define sentry_dsn=$(SENTRY_DSN) --build-dart-define commit=$(APP_COMMIT) --build-dart-define commit_date=$(APP_COMMIT_DATE)
 
 
 
@@ -286,7 +289,7 @@ android-apk-release:
 	  --skip-clean \
 	  --build-target=$(TARGET) \
 	  --build-target-platform=android-arm,android-arm64,android-x64 \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT)
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE)
 	ls -R build/app/outputs
 
 android-aab-release:
@@ -295,7 +298,7 @@ android-aab-release:
 	  --targets aab \
 	  --skip-clean \
 	  --build-target=$(TARGET) \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) \
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) \
 	  --build-dart-define=release=google-play
 
 # fastforge runs `flutter build windows` itself before packing, which re-copies fresh
@@ -322,7 +325,7 @@ windows-zip-release:
 	  --targets zip \
 	  --skip-clean \
 	  --build-target=$(TARGET) \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) \
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) \
 	  --build-dart-define=portable=true \
 	  $(WINDOWS_PACKAGE_HOOK)
 # 	repacking needs Windows' own tar.exe: GNU tar from Git Bash ignores -a for .zip and writes a plain tar
@@ -353,7 +356,7 @@ windows-exe-release:
 	  --targets exe \
 	  --skip-clean \
 	  --build-target=$(TARGET) \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) \
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) \
 	  $(WINDOWS_PACKAGE_HOOK)
 
 windows-msix-release:
@@ -362,7 +365,7 @@ windows-msix-release:
 	  --targets msix \
 	  --skip-clean \
 	  --build-target=$(TARGET) \
-	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) \
+	  --build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE) \
 	  $(WINDOWS_PACKAGE_HOOK)
 
 linux-release: linux-deb-release linux-rpm-release linux-appimage-release
@@ -379,7 +382,7 @@ linux-deb-release:
 	--targets deb \
 	--skip-clean \
 	--build-target=$(TARGET) \
-	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT)
+	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE)
 
 # Fedora, RHEL, openSUSE. The bundle's libsentry links the build host's (Ubuntu's) libcurl, whose
 # symbols carry the CURL_OPENSSL_4 version that Fedora's libcurl lacks: rpmbuild would require it
@@ -394,7 +397,7 @@ linux-rpm-release:
 	--targets rpm \
 	--skip-clean \
 	--build-target=$(TARGET) \
-	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT)
+	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE)
 
 
 # ==============================================================================
@@ -432,7 +435,7 @@ linux-appimage-release:
 	--targets appimage \
 	--skip-clean \
 	--build-target=$(TARGET) \
-	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT)
+	--build-dart-define=sentry_dsn=$(SENTRY_DSN) --build-dart-define=commit=$(APP_COMMIT) --build-dart-define=commit_date=$(APP_COMMIT_DATE)
 	@$(YELLOW)Post-processing AppImage$(DONE)
 	bash linux/packaging/appimage/repackage.sh dist
 	@$(GREEN)Successful$(DONE)
@@ -535,11 +538,11 @@ linux-arm64-musl-libs:
 macos-libs:
 	mkdir -p $(DESKTOP_OUT) macos/Frameworks
 	curl -fL --retry 5 --retry-delay 5 --retry-all-errors $(CORE_URL)/$(CORE_NAME)-macos.tar.gz | tar xz -C $(DESKTOP_OUT)
-	# Tunnel bind ships in the same tarball (built by hiddify-core `make macos`).
-	test -d $(DESKTOP_OUT)/HiddifyTunnelCore.xcframework
-	rm -rf macos/Frameworks/HiddifyTunnelCore.xcframework
-	mv $(DESKTOP_OUT)/HiddifyTunnelCore.xcframework macos/Frameworks/
-	touch macos/Frameworks/HiddifyTunnelCore.xcframework/.downloaded
+	# The tunnel library ships in the same tarball as a Swift package (built by hiddify-core `make macos`).
+	test -f $(DESKTOP_OUT)/HiddifyTunnelCore/Package.swift
+	rm -rf macos/Frameworks/HiddifyTunnelCore macos/Frameworks/HiddifyTunnelCore.xcframework
+	mv $(DESKTOP_OUT)/HiddifyTunnelCore macos/Frameworks/
+	touch macos/Frameworks/HiddifyTunnelCore/.downloaded
 	# The core helper (macos/scripts/embed-core-helper.sh) is built from the shared C launcher. CI
 	# does not check out the submodule, so take that file from the commit the app pins.
 	test -f hiddify-core/cmd/launcher/main.c || { \
@@ -547,10 +550,11 @@ macos-libs:
 		curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o hiddify-core/cmd/launcher/main.c \
 			https://raw.githubusercontent.com/hiddify/hiddify-core/$$(git rev-parse HEAD:hiddify-core)/cmd/launcher/main.c; }
 
-ios-libs: #not tested
+ios-libs:
 	mkdir -p $(IOS_OUT)
-	rm -rf $(IOS_OUT)/HiddifyCore.xcframework
+	rm -rf $(IOS_OUT)/HiddifyCore $(IOS_OUT)/HiddifyCore.xcframework
 	curl -fL --retry 5 --retry-delay 5 --retry-all-errors $(CORE_URL)/$(CORE_NAME)-ios.tar.gz | tar xz -C "$(IOS_OUT)"
+	test -f $(IOS_OUT)/HiddifyCore/Package.swift
 
 get-geo-assets:
 	echo ""
@@ -560,8 +564,15 @@ get-geo-assets:
 build-headers:
 	make -C hiddify-core -f Makefile headers && mv $(BINDIR)/$(CORE_NAME)-headers.h $(BINDIR)/hiddify-core.h
 
+# sing-ffi finds the NDK only through ANDROID_NDK_HOME or ANDROID_HOME/ANDROID_SDK_ROOT (the newest
+# ndk/ there). Flutter keeps the SDK's path in android/local.properties (sdk.dir, escaped on
+# Windows) instead, so hand that on when neither is set.
+ANDROID_LOCAL_SDK=$(subst \\,\,$(subst \:,:,$(shell sed -n 's/^sdk\.dir=//p' android/local.properties 2>/dev/null)))
+ifeq ($(ANDROID_NDK_HOME)$(ANDROID_HOME)$(ANDROID_SDK_ROOT),)
+build-android-libs: export ANDROID_HOME=$(ANDROID_LOCAL_SDK)
+endif
 build-android-libs:
-	make -C hiddify-core -f Makefile android 
+	make -C hiddify-core -f Makefile android
 	mv $(BINDIR)/$(LIB_NAME).aar $(ANDROID_OUT)/
 
 build-windows-libs:
@@ -572,12 +583,12 @@ build-linux-libs:
 
 build-macos-libs:
 	make -C hiddify-core -f Makefile macos
-	test -d hiddify-core/bin/HiddifyTunnelCore.xcframework
+	test -f hiddify-core/bin/HiddifyTunnelCore/Package.swift
 	mkdir -p macos/Frameworks
-	rm -rf macos/Frameworks/HiddifyTunnelCore.xcframework
-	cp -R hiddify-core/bin/HiddifyTunnelCore.xcframework macos/Frameworks/
+	rm -rf macos/Frameworks/HiddifyTunnelCore macos/Frameworks/HiddifyTunnelCore.xcframework
+	cp -R hiddify-core/bin/HiddifyTunnelCore macos/Frameworks/
 
-# Native arch only (no lipo, no HiddifyTunnelCore.xcframework).
+# Native arch only (no lipo, no HiddifyTunnelCore package).
 build-lite-macos-libs:
 	make -C hiddify-core -f Makefile macos-lite
 
@@ -604,10 +615,10 @@ macos-appstore-prepare: macos-prepare
 macos-appstore-release:
 	bash macos/scripts/dist.sh app-store $(MACOS_APPSTORE_ARGS)
 
-build-ios-libs: 
-	rm -rf $(IOS_OUT)/HiddifyCore.xcframework 
-	make -C hiddify-core -f Makefile ios  
-	mv $(BINDIR)/HiddifyCore.xcframework $(IOS_OUT)/HiddifyCore.xcframework
+build-ios-libs:
+	rm -rf $(IOS_OUT)/HiddifyCore $(IOS_OUT)/HiddifyCore.xcframework
+	make -C hiddify-core -f Makefile ios
+	mv $(BINDIR)/HiddifyCore $(IOS_OUT)/HiddifyCore
 
 release: # Create a new tag for release.
 	@CORE_VERSION=$(core.version) bash -c ".github/change_version.sh "
