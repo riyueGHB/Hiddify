@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -42,6 +40,11 @@ class ProfileDetailsPage extends HookConsumerWidget with PresLogger {
     final t = ref.watch(translationsProvider).requireValue;
     final formKey = useMemoized(() => GlobalKey<FormState>());
     final provider = profileDetailsNotifierProvider(id);
+    // "Clean up proxies" asks once per opening of the page, not each time the editor is built again
+    final cleanUpPending = useRef(cleanUp);
+    // the lock as last read: a change to the profile (its name, a filter) reads it again, and the editor
+    // stays meanwhile, with its undo, instead of a spinner taking its place
+    final lastLock = useRef<ProfileLock?>(null);
 
     return ref
         .watch(profileDetailsNotifierProvider(id))
@@ -49,7 +52,8 @@ class ProfileDetailsPage extends HookConsumerWidget with PresLogger {
           data: (data) {
             final isLoading = data.loadingState is AsyncLoading;
             // an encrypted config is run, never shown; an encrypted link is never shown
-            final lock = ref.watch(profileLockProvider(data.profile)).value;
+            final lock = ref.watch(profileLockProvider(data.profile)).value ?? lastLock.value;
+            lastLock.value = lock;
             final userOverride = data.profile.userOverride ?? const UserOverride();
             final sliderFocusNode = useFocusNode(
               onKeyEvent: (node, event) {
@@ -218,7 +222,7 @@ class ProfileDetailsPage extends HookConsumerWidget with PresLogger {
                                 onChanged: ref.read(profileDetailsNotifierProvider(id).notifier).setUserOverride,
                               ),
                               const Divider(indent: 16, endIndent: 16),
-                              if (Platform.isWindows || Platform.isLinux)
+                              if (PlatformUtils.isWindows || PlatformUtils.isLinux)
                                 ListTile(
                                   title: Text(t.pages.profileDetails.form.adminPreference),
                                   subtitle: Text(switch (userOverride.adminPreference) {
@@ -240,7 +244,7 @@ class ProfileDetailsPage extends HookConsumerWidget with PresLogger {
                                         ),
                                   dense: true,
                                 ),
-                              if (Platform.isWindows || Platform.isLinux) const Divider(indent: 16, endIndent: 16),
+                              if (PlatformUtils.isWindows || PlatformUtils.isLinux) const Divider(indent: 16, endIndent: 16),
                               ListTile(
                                 title: Text(t.pages.profileDetails.lastUpdate),
                                 leading: const Icon(Icons.history_rounded),
@@ -327,7 +331,9 @@ class ProfileDetailsPage extends HookConsumerWidget with PresLogger {
                               // the proxies as a list, each edited in a form built from the core's schema
                               ? ConfigEditor(
                                   json: config.text,
-                                  openCleanUp: cleanUp,
+                                  openCleanUp: cleanUpPending.value,
+                                  onCleanUpAsked: () => cleanUpPending.value = false,
+                                  canShare: lock.canShareConfig,
                                   onChanged: (json) => ref.read(provider.notifier).setContent(json),
                                 )
                               : TextFormField(

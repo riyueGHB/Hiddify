@@ -134,6 +134,12 @@ in Explorer) take the same way, after a confirmation that lists their names
   `5d`; the whole sentence of `profileUpdatedAgo` on hover), so one that keeps failing stands out.
 - **Editing the config:** the details page saves with `offlineUpdate`, which validates the new
   text the same way.
+- **OpenVPN and SSTP answers:** what the user gave an endpoint (`OvpnPrompt`: credentials, or trust in a
+  server certificate the profile does not trust) is carried into each update where the server sends none
+  (`ProfileCredentials.carryOvpnEdits`). Trusting a certificate puts the endpoint's certificate authority
+  aside; its digest is kept beside the config (`OvpnTrustStore`, `configs/<id>.ovpn-trust`). An update
+  keeps the trust while the server sends that same authority; once it sends another one, the new one is
+  used, and the user is asked again only if it does not verify the server either.
 - **Filter:** the profile settings (details) page has a filter section (`ProfileFilterSection`).
   Names, protocols and countries (by the flag in the name) each include ("only these") or exclude
   ("remove these"); insecure proxies and duplicates (the same options under another name) can be
@@ -154,16 +160,21 @@ in Explorer) take the same way, after a confirmation that lists their names
   these edits, as it does every edit.
 - **Sharing one proxy:** the ⋮ menu of a proxy in the config editor has "Share" (`singleProxyConfigOf`): the
   same dialog as the proxies page (copy JSON, QR, save), with that proxy alone and the proxies it dials through.
+  A protected profile has no "Share" there (`ConfigEditor.canShare` from `ProfileLock.canShareConfig`), as on
+  the proxies page.
 - **Cleaning up a profile:** "Clean up proxies" in the config editor (`ConfigProblems.of`, `removeProblems`
   in `config_document.dart`) counts three kinds and removes the ones picked, with an undo:
   duplicates (every field but `tag` the same, key order ignored; the first copy stays and a `detour`
   to a removed copy follows it), insecure ones (`insecureReason`, the core's rules), and unreadable
   ones (no `type`, not a JSON object, or a type the schema does not have). Groups and built-in
-  outbounds are never touched, and an item another kept item uses as its `detour` stays. Duplicates
+  outbounds are never touched, and an item another kept item uses as its `detour` stays. A group's
+  members and its `default` follow a removed copy to the first one, a member or `default` whose proxy
+  goes is dropped, and a group never loses its last member: its first one stays. Duplicates
   and unreadable ones are picked at first, insecure ones only by the user. Each card also marks a
   duplicate and an unreadable item.
   The same is in the profile's menu (`ProfileActionsMenu`, "Clean up proxies"): it opens the profile
-  page with `?cleanUp=1` (`ProfileDetailsPage.cleanUp` -> `ConfigEditor.openCleanUp`), which asks at once;
+  page with `?cleanUp=1` (`ProfileDetailsPage.cleanUp` -> `ConfigEditor.openCleanUp`), which asks once
+  per opening of the page (the page keeps that, since a change to the profile can build the editor anew);
   the user then saves the profile as after any edit.
 - **The protocol picker** offers every outbound and endpoint type in
   `assets/config_editor/config_schema.json` (made by `make config-editor-assets` from

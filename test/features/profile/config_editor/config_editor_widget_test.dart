@@ -101,6 +101,28 @@ void main() {
     expect(changed, contains('my-vless-2'));
   });
 
+  testWidgets("a protected profile's proxies can not be shared from the editor", (tester) async {
+    Future<void> openMenu(bool canShare) async {
+      await pump(
+        tester,
+        Scaffold(
+          body: ConfigEditor(key: UniqueKey(), json: jsonEncode(config), canShare: canShare, onChanged: (_) {}),
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.more_vert_rounded).first);
+      await tester.pumpAndSettle();
+    }
+
+    await openMenu(true);
+    expect(find.byIcon(Icons.ios_share_rounded), findsOneWidget);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+
+    await openMenu(false);
+    expect(find.byIcon(Icons.ios_share_rounded), findsNothing);
+    expect(find.text('Duplicate'), findsOneWidget);
+  });
+
   testWidgets('shows the empty state', (tester) async {
     await pump(tester, Scaffold(body: ConfigEditor(json: '{"outbounds":[]}', onChanged: (_) {})));
     expect(find.text('No proxies yet'), findsOneWidget);
@@ -272,6 +294,38 @@ void main() {
     await pump(tester, Scaffold(body: ConfigEditor(json: jsonEncode(config), onChanged: (_) {}, openCleanUp: true)));
     expect(find.text('Insecure (1)'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Insecure (1)'), findsNothing);
+    expect(find.text('plain'), findsOneWidget);
+  });
+
+  testWidgets('asked once, it does not ask again when the page builds the editor anew', (tester) async {
+    // as the profile page does: it keeps whether the question is still to come, and a change to the
+    // profile can build a new editor
+    var pending = true;
+    var generation = 0;
+    late StateSetter rebuild;
+    await pump(
+      tester,
+      Scaffold(
+        body: StatefulBuilder(
+          builder: (context, setState) {
+            rebuild = setState;
+            return ConfigEditor(
+              key: ValueKey(generation),
+              json: jsonEncode(config),
+              onChanged: (_) {},
+              openCleanUp: pending,
+              onCleanUpAsked: () => pending = false,
+            );
+          },
+        ),
+      ),
+    );
+    expect(find.text('Insecure (1)'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    rebuild(() => generation++);
     await tester.pumpAndSettle();
     expect(find.text('Insecure (1)'), findsNothing);
     expect(find.text('plain'), findsOneWidget);

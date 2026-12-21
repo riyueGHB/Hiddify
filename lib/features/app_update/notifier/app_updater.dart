@@ -1,4 +1,3 @@
-import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -13,6 +12,7 @@ import 'package:hiddify/features/app_update/model/remote_version_entity.dart';
 import 'package:hiddify/features/window/notifier/window_notifier.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
+import 'package:hiddify/utils/native_abi.dart';
 import 'package:hiddify/utils/utils.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -95,11 +95,18 @@ class AppUpdater extends _$AppUpdater with AppLogger {
       return true;
     }
     final kind = ref.read(installKindProvider);
-    final asset = await _assetFor(kind, release);
-    if (asset == null) return false;
-    _stopWaitingForResume();
+    // busy before the first await: a second tap meanwhile must not start a second download (both
+    // writing the same .part) or a second installer
+    final before = state;
+    state = before is AppUpdaterReady ? const AppUpdaterInstalling() : const AppUpdaterDownloading(null);
     try {
-      final file = await _download(asset);
+      final asset = await _assetFor(kind, release);
+      if (asset == null) {
+        state = before;
+        return false;
+      }
+      _stopWaitingForResume();
+      final file = await _download(kind, asset);
       state = const AppUpdaterInstalling();
       await _install(kind, file);
       return true;
@@ -118,10 +125,14 @@ class AppUpdater extends _$AppUpdater with AppLogger {
   /// of the app that the system ended since. Only its size is checked here; its SHA-256 when the
   /// user installs it.
   Future<void> findDownloaded(RemoteVersionEntity release) async {
-    if (state is! AppUpdaterIdle) return;
-    final asset = await _assetFor(ref.read(installKindProvider), release);
-    if (asset == null || _digestOf(asset) == null) return;
-    final file = await _fileFor(asset);
+    if (state is! AppUpdaterIdle && state is! AppUpdaterReady) return;
+    final kind = ref.read(installKindProvider);
+    final asset = await _assetFor(kind, release);
+    final file = asset == null || _digestOf(asset) == null ? null : await _fileFor(kind, asset);
+    // ready from an earlier release (its installer was opened and closed): not this release's
+    // file, whose folder is named by its own SHA-256
+    if (state case AppUpdaterReady(file: final ready) when ready.path != file?.path) reset();
+    if (asset == null || file == null) return;
     try {
       if (!file.existsSync() || (asset.size > 0 && await file.length() != asset.size)) return;
     } on FileSystemException {
@@ -185,7 +196,7 @@ class AppUpdater extends _$AppUpdater with AppLogger {
   Future<ReleaseAsset?> _assetFor(InstallKind kind, RemoteVersionEntity release) async {
     if (!kind.installsItself) return null;
     final abis = kind == InstallKind.androidApk ? await _supportedAbis() : const <String>[];
-    return kind.assetIn(release, abis: abis, arm64: Abi.current() == Abi.linuxArm64);
+    return kind.assetIn(release, abis: abis, arm64: isLinuxArm64);
   }
 
   static String? _digestOf(ReleaseAsset asset) {
@@ -194,10 +205,14 @@ class AppUpdater extends _$AppUpdater with AppLogger {
     return digest;
   }
 
-  /// Where [asset] is downloaded: in a folder named by its SHA-256, on Android in the cache, which
-  /// the installer may read (res/xml/update_paths.xml).
-  static Future<File> _fileFor(ReleaseAsset asset) async {
-    final updates = p.join((await getTemporaryDirectory()).path, 'updates');
+  /// Where [asset] is downloaded: in a folder named by its SHA-256, inside an `updates` folder only
+  /// this app uses, since the downloads of other releases are removed from it. On Android in the
+  /// app's cache, which the installer may read (res/xml/update_paths.xml); elsewhere in the app's
+  /// own cache folder, not the system's temp folder, which other apps and users share (`/tmp` on
+  /// Linux).
+  static Future<File> _fileFor(InstallKind kind, ReleaseAsset asset) async {
+    final cache = kind == InstallKind.androidApk ? await getTemporaryDirectory() : await getApplicationCacheDirectory();
+    final updates = p.join(cache.path, 'updates');
     return File(p.join(updates, _digestOf(asset)!.substring(7).toLowerCase(), asset.name));
   }
 
@@ -212,12 +227,12 @@ class AppUpdater extends _$AppUpdater with AppLogger {
     }
   }
 
-  Future<File> _download(ReleaseAsset asset) async {
+  Future<File> _download(InstallKind kind, ReleaseAsset asset) async {
     final digest = _digestOf(asset);
     if (digest == null) {
       throw StateError('${asset.name}: the release has no valid SHA-256 digest; the update was not downloaded.');
     }
-    final file = await _fileFor(asset);
+    final file = await _fileFor(kind, asset);
     await file.parent.create(recursive: true);
     await _removeOtherDownloads(file.parent);
     if (file.existsSync()) {
