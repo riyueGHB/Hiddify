@@ -127,14 +127,6 @@
       },
       "config": {
         "title": "Widget settings",
-        "size": "Size",
-        "sizeHint": "Pick a size if your launcher can't resize widgets.",
-        "auto": "Auto: follows the widget's size",
-        "tiny": "Bar (2×1)",
-        "small": "Small (2×2)",
-        "medium": "Medium (4×2)",
-        "large": "Large (4×3)",
-        "largeTall": "Tall (4×4)",
         "buttons": "Buttons",
         "buttonsHint": "Shown in a row under the widget",
         "save": "Save",
@@ -659,6 +651,7 @@
       "lastUpdate": "Last update",
       "form": {
         "nameHint": "Profile name",
+        "nameOptionalHint": "Optional. Taken from the subscription if empty",
         "emptyName": "Name is required",
         "invalidUrl": "Invalid URL",
         "urlHint": "Full configuration URL",
@@ -683,6 +676,8 @@
         "countries": "Countries (by the flag in the name)",
         "onlyThese": "Only these",
         "removeThese": "Remove these",
+        "onlyTheseHint": "Only the ticked ones stay. Everything else is removed.",
+        "removeTheseHint": "The ticked ones are removed. Everything else stays.",
         "dropInsecure": "Remove insecure proxies",
         "dropDuplicates": "Remove duplicates",
         "dropDuplicatesHint": "The same proxy under another name",
@@ -1214,6 +1209,14 @@
           "offDescription": "Follow the usual rules.",
           "blockDescription": "Refuse connections Android cannot trace to an app.",
           "bypassDescription": "Send connections Android cannot trace to an app direct, not through the proxy."
+        },
+        "defaultOutbound": "Other traffic",
+        "defaultOutboundHelp": "Where traffic goes when no rule above matches it.\n\nProxy sends it through your server. Direct sends it out without the proxy, so only the traffic your rules send to the proxy uses it.\n\nTo use the proxy for a few apps only, add a rule with \"Outbound if match\" set to Proxy and the apps' process names, then set this to Direct. Names are still looked up through your server.",
+        "defaultOutboundModes": {
+          "proxy": "Proxy",
+          "direct": "Direct",
+          "proxyDescription": "Traffic no rule matches goes through the proxy",
+          "directDescription": "Only traffic your rules send to the proxy uses it"
         }
       },
       "dns": {

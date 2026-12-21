@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiddify/features/profile/data/profile_credentials.dart';
+import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 
 void main() {
   const ovpn = 'client\ndev tun\nremote vpn.example.com 1194\nauth-user-pass\n<ca>\nCA\n</ca>\n';
@@ -87,6 +88,53 @@ void main() {
     });
   });
 
+  group('OpenVPN JSON the user adds', () {
+    test('an endpoint without credentials asks for them, and gets them', () {
+      final json = stored();
+      expect(ProfileCredentials.vpnJsonNeedsCredentials(json), isTrue);
+      final filled = ProfileCredentials.vpnJsonWithCredentials(json, (username: 'u', password: 'p'));
+      expect(endpoint(filled)['username'], 'u');
+      expect(endpoint(filled)['password'], 'p');
+      expect(ProfileCredentials.vpnJsonNeedsCredentials(filled), isFalse);
+    });
+
+    test('one endpoint alone is asked for too, named by its server', () {
+      final alone = jsonEncode({
+        'type': 'openvpn-client',
+        'tag': 'vpn',
+        'servers': [
+          {'server': 'vpn.example.com', 'server_port': 1194},
+        ],
+      });
+      expect(ProfileCredentials.vpnJsonNeedsCredentials(alone), isTrue);
+      expect(ProfileCredentials.vpnJsonServer(alone), (server: 'vpn.example.com', sstp: false));
+      final filled = jsonDecode(ProfileCredentials.vpnJsonWithCredentials(alone, (username: 'u', password: 'p'))) as Map;
+      expect(filled['username'], 'u');
+    });
+
+    test('one with credentials, a static key, other configs and text are not asked for', () {
+      expect(ProfileCredentials.vpnJsonNeedsCredentials(stored(username: 'u')), isFalse);
+      final staticKey = jsonEncode({
+        'endpoints': [
+          {'type': 'openvpn-client', 'tag': 'vpn', 'mode': 'static_key'},
+        ],
+      });
+      expect(ProfileCredentials.vpnJsonNeedsCredentials(staticKey), isFalse);
+      expect(ProfileCredentials.vpnJsonNeedsCredentials('{"outbounds":[{"type":"vless"}]}'), isFalse);
+      expect(ProfileCredentials.vpnJsonNeedsCredentials(ovpn), isFalse);
+      expect(ProfileCredentials.vpnJsonNeedsCredentials('{not json'), isFalse);
+    });
+
+    test('an SSTP endpoint is named as one', () {
+      final sstp = jsonEncode({
+        'endpoints': [
+          {'type': 'sstp-client', 'tag': 'vpn', 'server': 'sstp.example.com'},
+        ],
+      });
+      expect(ProfileCredentials.vpnJsonServer(sstp), (server: 'sstp.example.com', sstp: true));
+    });
+  });
+
   group('stored OpenVPN profile', () {
     test('sets the credentials of the endpoint', () {
       final json = ProfileCredentials.ovpnJsonWithCredentials(stored(), 'vpn', (username: 'u', password: 'p'))!;
@@ -95,6 +143,24 @@ void main() {
       expect(ProfileCredentials.ovpnUsername(json, 'shown tag'), 'u', reason: 'the only endpoint');
       expect(ProfileCredentials.ovpnJsonWithCredentials('{"outbounds":[]}', 'vpn', (username: 'u', password: 'p')), isNull);
       expect(ProfileCredentials.ovpnJsonWithCredentials('not json', 'vpn', (username: 'u', password: 'p')), isNull);
+    });
+
+    // #2989: an OpenVPN endpoint of the unblocker's profile shows in the core as
+    // "<tag> § 🔓 Unblocker · Profile"; its credentials go in that profile, under its own tag
+    test('the credentials of a chain hop proxy go in its endpoint by its own tag', () {
+      final two = jsonEncode({
+        'endpoints': [
+          {'type': 'openvpn-client', 'tag': '10.0.0.1 § 0'},
+          {'type': 'openvpn-client', 'tag': '10.0.0.2 § 1'},
+        ],
+      });
+      const shown = '10.0.0.2 § 1 § 🔓 Unblocker · Profile';
+      expect(ProfileCredentials.ovpnJsonWithCredentials(two, shown, (username: 'u', password: 'p')), isNull);
+      final member = chainProfileMemberOf(shown)!;
+      final json = ProfileCredentials.ovpnJsonWithCredentials(two, member.tag, (username: 'u', password: 'p'))!;
+      final endpoints = (jsonDecode(json) as Map<String, dynamic>)['endpoints'] as List;
+      expect((endpoints[0] as Map).containsKey('username'), isFalse);
+      expect((endpoints[1] as Map)['username'], 'u');
     });
 
     test('trusting a certificate pins it in place of the certificate authority', () {

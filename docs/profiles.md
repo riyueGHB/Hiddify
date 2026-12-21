@@ -27,7 +27,10 @@ connected.
 
 Every way in ends in `AddProfileNotifier.addClipboard(raw)`: the paste button, a file, a QR code,
 a deep link (`hiddify://import/…`, after a confirmation dialog that names the host), and the import
-from another device on the local network (below). The manual form calls `addManual`.
+from another device on the local network (below). The manual form calls `addManual`; its name field
+is optional (`AddProfileManual`): left empty, the name comes from the subscription as for a pasted
+link (`ProfileParser.parse`: `profile-title`, `content-disposition`, the link's `#fragment`, the last
+part of its path, else "Remote Profile").
 
 ### From another device on the local network
 
@@ -134,12 +137,23 @@ in Explorer) take the same way, after a confirmation that lists their names
   `5d`; the whole sentence of `profileUpdatedAgo` on hover), so one that keeps failing stands out.
 - **Editing the config:** the details page saves with `offlineUpdate`, which validates the new
   text the same way.
+- **OpenVPN and SSTP credentials when added:** a config added as content is asked for a user name and
+  password before it is parsed (`AddProfileNotifier._withOvpnCredentials`) when it does not carry them:
+  an `.ovpn` with a bare `auth-user-pass` (`ProfileCredentials.ovpnNeedsCredentials`), or a sing-box
+  JSON, whole or one endpoint alone, with an `openvpn-client` or `sstp-client` endpoint and no
+  `username` (`ProfileCredentials.vpnJsonNeedsCredentials`; an OpenVPN `static_key` endpoint and an
+  SSTP one with `eap_tls` are not asked for). They are written into the profile. Cancelling adds it
+  without them, and `OvpnPrompt` asks when the server refuses the connection.
 - **OpenVPN and SSTP answers:** what the user gave an endpoint (`OvpnPrompt`: credentials, or trust in a
   server certificate the profile does not trust) is carried into each update where the server sends none
   (`ProfileCredentials.carryOvpnEdits`). Trusting a certificate puts the endpoint's certificate authority
   aside; its digest is kept beside the config (`OvpnTrustStore`, `configs/<id>.ovpn-trust`). An update
   keeps the trust while the server sends that same authority; once it sends another one, the new one is
   used, and the user is asked again only if it does not verify the server either.
+- **OpenVPN asked for a chain hop:** an endpoint of the profile the unblocker or extra security takes its
+  proxies from shows in the core as `<tag> § 🔓 Unblocker · Profile` (`chainProfileMemberOf`). `OvpnPrompt`
+  asks for it too, names that profile in the dialog, saves the answer in that profile under the endpoint's
+  own tag, and reconnects the active profile, whose config the core builds with the hop's profile again.
 - **Filter:** the profile settings (details) page has a filter section (`ProfileFilterSection`).
   Names, protocols and countries (by the flag in the name) each include ("only these") or exclude
   ("remove these"); insecure proxies and duplicates (the same options under another name) can be

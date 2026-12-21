@@ -29,6 +29,26 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:logging/logging.dart' as logging;
 import 'package:rxdart/rxdart.dart';
 
+/// The request every start, reload and restart sends the core for the profile at [path].
+StartRequest coreStartRequest(String path, String name, bool disableMemoryLimit, {bool delayStart = false}) =>
+    StartRequest(configPath: path, configName: name, disableMemoryLimit: disableMemoryLimit, delayStart: delayStart);
+
+final _reloadLog = appLogger('core reload');
+
+/// Hot reloads the core behind [client], which keeps it (and its connections) running. False when
+/// the core can not (e.g. the TUN inbound changed) or the hot reload failed: the caller restarts
+/// it then. The app ([HiddifyCoreService.reload]) and the widget's background tap use it.
+Future<bool> hotReloadCore(CoreClient client, StartRequest request) async {
+  try {
+    final res = await client.hotReload(request);
+    if (res.messageType == MessageType.EMPTY) return true;
+    _reloadLog.info("hot reload not applied, restarting: ${res.messageType} ${res.message}");
+  } on GrpcError catch (e) {
+    _reloadLog.warning("hot reload failed, restarting: $e");
+  }
+  return false;
+}
+
 class HiddifyCoreService with InfraLogger {
   HiddifyCoreService(this.ref, {CoreInterface? core}) : core = core ?? getCoreInterface();
   final Ref ref;
@@ -467,9 +487,7 @@ class HiddifyCoreService with InfraLogger {
       try {
         final outcome = await _startAndWait(
           stops,
-          () => core.bgClient.start(
-            StartRequest(configPath: path, configName: name, disableMemoryLimit: disableMemoryLimit),
-          ),
+          () => core.bgClient.start(coreStartRequest(path, name, disableMemoryLimit)),
         );
         ref.read(coreRestartSignalProvider.notifier).restart();
         if (outcome case CoreStopped(alert: _?)) return left(_startFailure(outcome));
@@ -633,16 +651,8 @@ class HiddifyCoreService with InfraLogger {
         ref.read(coreRestartSignalProvider.notifier).restart();
         return right(unit);
       }
-      if (managed == null) {
-        try {
-          final res = await core.bgClient.hotReload(
-            StartRequest(configPath: path, configName: name, disableMemoryLimit: disableMemoryLimit),
-          );
-          if (res.messageType == MessageType.EMPTY) return right(unit);
-          loggy.info("hot reload not applied, restarting: ${res.messageType} ${res.message}");
-        } on GrpcError catch (e) {
-          loggy.warning("hot reload failed, restarting: $e");
-        }
+      if (managed == null && await hotReloadCore(core.bgClient, coreStartRequest(path, name, disableMemoryLimit))) {
+        return right(unit);
       }
       return restart(path, name, disableMemoryLimit).run();
     });
@@ -670,9 +680,7 @@ class HiddifyCoreService with InfraLogger {
       try {
         final outcome = await _startAndWait(
           _stopRequests.value,
-          () => core.bgClient.restart(
-            StartRequest(configPath: path, configName: name, disableMemoryLimit: disableMemoryLimit, delayStart: true),
-          ),
+          () => core.bgClient.restart(coreStartRequest(path, name, disableMemoryLimit, delayStart: true)),
         );
         if (outcome case CoreStopped(alert: _?, :final message)) return left(message ?? "failed to restart core");
       } on GrpcError catch (e) {
@@ -999,9 +1007,7 @@ class HiddifyCoreService with InfraLogger {
     final listener = ++_statusListener;
     await listenSingle<CoreStatus>(
       "${key}StatusListener",
-      () => cc
-          .coreInfoListener(Empty(), options: grpcOptions)
-          .cancelOnUnsubscribe
+      () => (kIsWeb ? _followWebCore(cc) : cc.coreInfoListener(Empty(), options: grpcOptions).cancelOnUnsubscribe)
           .doOnCancel(() => loggy.debug("status listener cancelled"))
           .doOnData((event) => loggy.debug("status", event))
           .doOnDone(() => loggy.debug("status stream ended"))
@@ -1026,6 +1032,26 @@ class HiddifyCoreService with InfraLogger {
         // startListeningStatus(key, cc);
       },
     );
+  }
+
+  /// The browser's status stream, never ending while it is listened to. The page reaches its core
+  /// over a held request that a restart of the core, or a proxy on the way (a CDN ends a response
+  /// that is quiet for 100 s), cuts at any time; that says nothing about the core, which stays
+  /// shared with every other page and may be started or stopped from any of them. Each new stream
+  /// is answered with the core's state at once, so listening again keeps the status true.
+  Stream<CoreInfoResponse> _followWebCore(CoreClient cc) async* {
+    while (true) {
+      // await for, not yield*: an error of the stream is thrown here, where it is caught, rather
+      // than passed on to the listener, which would end with it
+      try {
+        await for (final info in cc.coreInfoListener(Empty(), options: grpcOptions).cancelOnUnsubscribe) {
+          yield info;
+        }
+      } catch (error) {
+        loggy.debug("core status stream cut, listening again: $error");
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
   }
 
   /// What the platform says about the VPN it manages.
