@@ -42,17 +42,29 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
 - Channels: `com.hiddify.app/method` (`setup`, `start`, `stop`, `restart`,
   `get_grpc_server_public_key`), the event channels `com.hiddify.app/service.status` and
   `service.alerts`, and `com.hiddify.app/platform` (installed apps, battery optimization, TV, …).
+- Installed apps: what runs by itself (App-based routing, at launch and at every return to the app)
+  asks for package names only (`installedPackageNames`). An app's label or icon is read from its
+  package, and Android keeps every package opened for that mapped for a while: about 190 MB on an
+  emulator with only the system's apps. Only a page that shows the names uses `InstalledApps`.
 - Start: the method handler stores the paths, `MainActivity` asks for the VPN (and notification)
   permission, the foreground service starts, `BoxService` sets up the background core, and Dart
   then sends `Start` over gRPC.
 - The Quick Settings tile (`bg/TileService.kt`), shortcuts and always-on start the core natively with
   the last start request; Dart is not involved.
+- `ShortcutActivity` is exported: launchers, Tasker and the like start it to connect, disconnect or toggle,
+  and Android does not say which app did. "Control from other apps" (`external_control`, on by default,
+  General) off makes it only open the app. The kill switch's hold-to-stop refuses a stop either way.
 - The service is sticky while it runs, also after a start that waits for a stop to end
   (`bg/StartCommand.kt`): when Android ends the process (low
   memory, a TV's memory cleaner), it starts the service again with no intent, and `BoxService`
   starts the core with the last start request, as for always-on. Android TV has no always-on
   setting, so this is what brings its VPN back. A restart after the user stopped (the
-  `started_by_user` preference is false) runs nothing.
+  `started_by_user` preference is false) runs nothing. Neither does a restart after the process
+  crashed (Android 11+: the last exit reason is `REASON_CRASH_NATIVE` or `REASON_CRASH`,
+  `AppCrashRecorder.lastExitReason`, `StartCommand.isRestartAfterCrash`): the same start would
+  crash again in the background, over and over. The VPN stays stopped (with the kill switch on, the
+  block comes back) and the crash is offered when the app opens. Below Android 11 there is no exit
+  reason, so a restart always starts the core.
 - The status goes from `BoxService` through AIDL (`IServiceCallback`) to `MainActivity` and the event
   channels. Alerts cross AIDL as enum ordinals: never reorder `constant/Alert.kt`.
 - Per-app proxy: `VPNService` reads the `per_app_proxy_*` preferences itself.
@@ -60,7 +72,16 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   put up after the core went down is kept in the native-only `kill_switch_blocked` preference: when
   Android ends the process and restarts the service, `BoxService.restoreBlock` puts it up again
   (`StartCommand.restoresBlock`), instead of stopping as a restart after the user's stop does.
+- The app draws with OpenGL, not Vulkan: `EnableImpeller` is `false` in `AndroidManifest.xml`, which
+  makes Flutter draw with Skia. With Vulkan, Flutter can free a picture after the engine's graphics
+  device is gone when the window closes, and the GPU driver aborts the process, which here still
+  carries the VPN (#2812, Mali and Adreno). Remove it with the first stable Flutter that has
+  flutter/flutter#196902 (3.50.3 does not). `ImpellerBackend=opengles` is no substitute: the engine
+  reads it in debug and profile builds only.
 - Android has no `reset`, `set_kill_switch`, `set_always_on` or `setup_vpn`; those are iOS methods.
+- While `network-bonding` is on, `bg/BondedNetworks.kt` requests mobile data, Wi-Fi and Ethernet for as long
+  as the service runs (Android turns mobile data off on Wi-Fi otherwise), and has the core read the
+  networks again when one comes, goes or changes (`DefaultNetworkListener.refresh`).
 - The home screen widget (`widget/HomeWidget.kt`) comes in four sizes, one provider each (`WidgetSize`:
   the 4x1 bar, 2x2, 4x2 and 4x4), and each resizes to the others. It draws one of their layouts in several
   forms (`HomeWidget.Fit`): the bar narrow or wide (the ping at its end), with or without the subscription's
@@ -72,21 +93,29 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   from the size the launcher reports. Change `room` with the layouts (`res/layout/widget_*.xml`; their `_fa`
   copies come from `tool/gen_widget_fa_layouts.py`).
 - The widget shows the app's snapshot (`lib/features/home_widget/home_widget_sync.dart`), with the service's
-  status when that is newer. Its Hi button starts and stops the service without the app. Before the core
+  status when that is newer. A stop takes the connection's keys (server, ping) out of the snapshot, and a
+  change made without the app leaves its time as it was, or an old status would win. Its Hi button starts and stops the service without the app. Before the core
   starts, `BoxService` sends it the options the app wrote last (`core_start_options.json`), so a connection
   from the widget has the current settings. The service starts only what the core last ran: after a profile
   was picked while disconnected, the Hi button opens the app to connect, since the core's start without the
   app takes only a path and would keep it without the profile's name and the memory limit setting.
 - The other buttons, a profile picked in the widget and the subscription's update run without the app
-  (`home_widget_background.dart`, in home_widget's background engine; while the app runs, the app does
-  them). They read the preferences again, change the setting and, while connected, send the new options to
-  the core and reload it as the app does (`hotReloadCore`). A tap opens the app instead when the app must
+  (`home_widget_background.dart`, in an engine of the widget's own, `WidgetTapWorker`; while the app runs, the app does
+  them: the tap goes to its isolate's port, `homeWidgetAppPortName`, whenever native
+  `HomeWidgetHandler` says the app's engine is attached, `appEngineRunning`, however busy that isolate
+  is; a name left by an engine Android destroyed is dropped then). The work lasts until the
+  app is done: Android cuts an app in the background off the network after 5 s. The background engine
+  lives on with the process, for the next tap. An update the app itself ran ends with its UI, and
+  `HomeWidget.onAppGone` takes its ring off. The taps read the preferences again, change the setting and, while connected, send the new options to
+  the core and reload it as the app does (`hotReloadCore`; a restart is waited for on the core's
+  status, `restartAndConfirm`, since its answer is not the outcome). A tap opens the app instead when the app must
   ask or warn first (`widgetTogglesNeedingApp`, or the VPN permission), or when the engine cannot reach the
   running core (`HomeWidget.coreReachable`: `BoxService` left no `server.pem`). Extra security or the
   unblocker turned on before its provider's terms (WARP, Psiphon) were agreed to opens the app on their
   dialog (`chainTermsNeededFor`); an agree turns it on, a decline leaves it off. Switching between VPN and
   proxy only while connected moves the connection to the other service: the app reconnects while its UI
-  runs, `BoxService.move` does it otherwise.
+  runs, `BoxService.move` does it otherwise. The subscription's update sets up the
+  app's own core for the download and closes it after; while connected, it goes through the connection.
 - Store listing for IzzyOnDroid (the F-Droid-compatible repository that ships the signed APK of the
   GitHub release): `fastlane/metadata/android/<locale>/` (`title.txt`, `short_description.txt` of at
   most 80 characters, `full_description.txt`, `images/`, and `changelogs/<versionCode>.txt`, where
@@ -107,9 +136,12 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   it waits for the app's `Start`.
 - The widget extension (`ios/HiddifyWidget/HiddifyWidget.swift`) starts and stops the saved VPN
   profile itself through `WidgetVPN`: the home screen widget's Hi button (`ToggleVPNIntent`, iOS 17)
-  and the Control Center toggle `HiddifyControl` (`SetVPNIntent`, iOS 18). Both need the VPN profile
-  the app makes at its first connection; until then they do nothing. `WidgetShared.reload` refreshes
-  the widget and the toggle whenever the app or the tunnel writes its status. CI checks that both
+  and the Control Center toggle `HiddifyControl` (`SetVPNIntent`, iOS 18). Both start the
+  profile the core was last started with (`WidgetShared.startedProfile`). When the active one is another,
+  or the app has not made the VPN profile yet, the Hi button opens the app to connect and the toggle stays
+  off: before iOS 26 a control's intent opens the app always or never. A start turns On-Demand on again when Always-on is
+  set (`WidgetShared.alwaysOn`). `WidgetShared.reload` refreshes the widget and the toggle whenever the
+  app or the tunnel writes its status. CI checks that both
   intents are in the extension's App Intents metadata (`verify_ios_widget_intents.py`). The toggle's
   icon is the Hiddify mark, outlined when off (`hiddify.mark`) and filled when on (`hiddify.mark.fill`), custom SF Symbols in the widget's `Assets.xcassets`
   (Control Center draws only symbols: an image asset shows as a dashed question mark, and a drawn
@@ -119,19 +151,64 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   the App Group (`WidgetShared`, key `widget.snapshot`, from `home_widget_sync.dart`). A tap that needs no
   screen runs the app's Dart code in the background (`WidgetActionIntent`, `HomeWidgetBackgroundWorker`):
   settings, a profile picked in the 4x4's list (`WidgetPickIntent` opens and closes it), the subscription
-  update. The update runs on after the intent returns, since iOS redraws a widget only then, so the widget
-  shows its ring meanwhile. A tap that must ask first opens the app (`WidgetOpenIntent`), which takes the
+  update. While the app runs they are handed to it as on Android (`appEngineRunning`, kept by
+  `WidgetAppEngineMark`; cleared at each launch, as a killed app leaves it behind), and the intent waits
+  until the app is done, since iOS suspends it right after.
+  The update alone runs on after the intent returns, since iOS redraws a widget only then, so the widget
+  shows its ring meanwhile. The ring ends as failed when iOS gives the app no more time or the Dart code did
+  not run (`AppDelegate`), and after `WidgetShared.updateLimit` when the app's process ended with it; a tap on
+  it does nothing. A tap that must ask first opens the app (`WidgetOpenIntent`), which takes the
   link from the App Group (`takeOpenLink`, `runOpenedWidgetLink`): the profile picker (over the home page),
   the kill switch, proxy mode, a chain whose terms are not agreed to. The buttons under the 4x4 are chosen
-  in the widget's settings (`WidgetButtonsIntent`). With hold-to-stop, a first Hi tap while connected asks
-  for a second within 5 s (`WidgetShared.armStop`).
+  in the widget's settings (`WidgetButtonsIntent`). With hold-to-stop, a first tap that would stop
+  only asks for a second within 5 s (`WidgetVPN.set`, `WidgetShared.armStop`): the Hi button's while connected or
+  connecting, and the Control Center toggle's, which stays on.
+- The faces fit the height iOS gives them (`FittedHiButton`, `LargeFace`): an iPhone SE's and an iPad mini's are
+  lower. The gallery, Edit Widget and two VoiceOver texts come from `ios/HiddifyWidget/Localizable.xcstrings`, as iOS
+  asks for them without the app; each string's comment is its key in `assets/translations`: change both.
+- `WidgetShared.load` alone decides the status shown: the app's snapshot, or the tunnel's status when that is
+  newer and says something else, without the old connection's proxy and ping. A patch from a widget button
+  keeps the snapshot's time. Each time the widget is drawn, `WidgetShared.follow` corrects the status by the
+  tunnel's real one, since nothing writes "stopped" when iOS ends the extension; "connecting" and
+  "disconnecting" get 30 s first.
+- The extension leaves the core's certificate in `grpc/server.pem`, for a widget button that runs without the
+  app's own core. While connected without it, the widget's buttons open the app (`WidgetShared.coreReachable`).
 - Known limits: a connect from the widget while the app is closed starts the tunnel with the settings the
   app last saved, and shows no ping until the app runs again. Both need the core to export them to the
   tunnel. The 4x2 leaves an active chain to the badge on the Hi button.
 - `VPNManager` owns the VPN profile: the kill switch is `includeAllNetworks`, always-on is On-Demand.
+- iOS keeps APNs out of an `includeAllNetworks` tunnel (`excludeAPNs`, on by default, iOS 16.4+). "Push
+  notifications through the VPN" (`kill-switch-apple-push`, off by default; on the kill switch page and in the
+  routing options, where turning it on turns the kill switch on too) turns that off, and
+  `ConfigOptionRepository.withKillSwitch` puts two proxy rules for `push.apple.com` and port
+  5223 on Apple's push ranges ahead of the routing list. It does nothing with the kill switch off, and the
+  VPN profile change takes effect on the next connect.
 - The extension has a tight memory limit. The app closes its front core when it goes to the
   background (`closeFront`) and sets it up again on return; do not open extra channels to the
   extension.
+
+### iOS Simulator
+
+The simulator runs no Network Extension, so there the app runs the connection as a proxy, with no
+tunnel: `VPNManager` (its `targetEnvironment(simulator)` parts) sets the connection's core up in the
+app's own process, on the same port, with the same statuses as the extension, so everything above it
+works as on a device. The app offers only proxy mode there (`ServiceMode.choices`,
+`PlatformUtils.hasVpn`), and the kill switch changes nothing. The proxy listens on the Mac's
+loopback (mixed port, 12334 by default), so `curl -x http://127.0.0.1:12334 …` on the Mac goes
+through it.
+
+The core is held to the extension's 50 MB there too, with its memory limit and OOM killer, so a
+profile that is too big for a device shows it ("memory threshold reached ... resetting network" in
+the core log). They count only what the Go runtime holds, as the process's footprint is the whole
+app's: a little more lenient than a device, and nothing ends the process at 50 MB as iOS does.
+
+Not there: the tunnel and what needs it (the kill switch, On-Demand, per-route behaviour), and the
+widget's own VPN buttons (`WidgetVPN`).
+
+Run it: `make ios-prepare`, start a simulator, then `flutter run -d <simulator id>`. The
+simulator needs a core that measures its memory this way (`extensionLimits` in `v2/hcore/oom.go`):
+an older downloaded core counts the whole app and would keep resetting the network, so build it from
+the submodule with `make build-ios-libs`.
 
 ## macOS
 
@@ -151,9 +228,18 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
 
 ## Windows and Linux
 
-- The UI never runs elevated. VPN mode goes through the privileged service: the app asks the core
+- The UI needs no elevation. VPN mode goes through the privileged service: the app asks the core
   `NeedAdminBgService`, then streams `EnsureAdminBgService`, which installs or starts it with one
-  admin prompt (`_prepareAdminBgService`, `CoreInterfaceDesktopTun._ensureAdminBgAndAttach`).
+  admin prompt (`_prepareAdminBgService`, `CoreInterfaceDesktopTun._ensureAdminBgAndAttach`). An app the
+  user runs elevated has its VPN in its own engine, except with the kill switch's firewall on, which
+  only the service keeps: then it uses the service, without a prompt.
+- On Windows the service runs from the app's folder only when a user cannot change that: Program Files
+  and the Store's `WindowsApps`. The portable app's runs from a copy in
+  `Program Files\Hiddify VPN Service`; signing is no way around it, as Windows starts a service without
+  a look at its signature. `app.path` in the service's data folder names the app it belongs to: with
+  that program gone for a minute and no VPN running, the service removes the firewall rule and itself
+  (hiddify-core `adminbgservice/app_removed.go`). The Store app has no copy to do that from: only a
+  service that still runs after the removal can.
 - The root service cannot set the user's system proxy; the app's own core does it
   (`_applyServiceSystemProxy`) and must restore it on stop, service loss and engine crash.
 - The kill switch is a firewall rule held by the service (macOS too, in builds with the tunnel

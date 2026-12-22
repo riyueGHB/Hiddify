@@ -335,6 +335,7 @@
           "success": "設定檔已儲存"
         },
         "invalidUrl": "無效的 URL",
+        "skippedLinks": "無法讀取的設定：${count}\n${reason}",
         "add": {
           "failure": "新增設定檔失敗"
         },
@@ -484,6 +485,8 @@
         "enableAnalytics": "開啟分析",
         "enableAnalyticsMsg": "從您的裝置傳送分析資料和崩潰報告，協助改進應用程式",
         "dynamicNotification": "在通知中顯示速度",
+        "externalControl": "允許其他應用程式控制",
+        "externalControlMsg": "捷徑、Tasker 和其他應用程式可以連線和中斷 VPN。關閉後，它們只會開啟 Hiddify。",
         "hapticFeedback": "觸覺回饋",
         "alwaysOnVpn": "永遠開啟 VPN",
         "actionAtClosing": "關閉視窗時",
@@ -680,6 +683,8 @@
         },
         "resolveDestination": "解析目的地",
         "ipv6Route": "IPv6",
+        "networkBonding": "合併網際網路連線",
+        "networkBondingHint": "同時使用 Wi-Fi、行動數據和乙太網路連線到代理。即使已連上 Wi-Fi，也會消耗行動數據。",
         "ipv6RouteHelpTitle": "為什麼 IPv6 是關閉的？",
         "ipv6RouteTurnOnTitle": "開啟 IPv6？",
         "ipv6RouteTurnOn": "開啟",
@@ -1183,6 +1188,8 @@
       "notEncrypted": "日誌未加密",
       "title": "Hiddify 上次當機了",
       "msg": "傳送報告，幫我們修正問題。日誌會一併附上。",
+      "closedByDeviceTitle": "您的裝置關閉了 Hiddify",
+      "closedByDeviceMsg": "VPN 已停止，但這並非應用程式當機。若要保持開啟，請為 Hiddify 關閉省電限制；如果手機有自動啟動設定，請允許自動啟動。",
       "sendHiddify": "傳送給 Hiddify",
       "sendHiddifyMsg": "應用程式會自行上傳報告",
       "sent": "報告已傳送。謝謝！",
@@ -1358,6 +1365,12 @@
     "errorDetails": "錯誤詳細資料",
     "reconnect": "重新連線",
     "reconnectMsg": "正在重新連線以套用變更…",
+    "forwarding": {
+      "title": "Windows 的 IP 轉送阻擋了 VPN",
+      "message": "「${adapter}」已開啟 IP 轉送。關閉後，該網路卡上的行動熱點和網際網路共用會停止。中斷連線時，Hiddify 會重新開啟它。",
+      "turnOff": "關閉",
+      "failed": "無法關閉 IP 轉送。請在 Windows 設定中關閉行動熱點，然後再試一次。"
+    },
     "health": {
       "title": "連線檢查",
       "allGood": "流量暢通",

@@ -10,6 +10,7 @@ import 'package:hiddify/core/logger/core_logger.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/features/connection/model/connection_failure.dart';
 import 'package:hiddify/features/log/model/log_level.dart' as config_log_level;
+import 'package:hiddify/features/profile/model/skipped_links.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/connection_proxy.dart';
 import 'package:hiddify/hiddifycore/core_interface/core_interface.dart';
@@ -62,14 +63,26 @@ class HiddifyCoreService with InfraLogger {
   OutboundGroupList latest = OutboundGroupList();
 
   /// The options last sent to the core, which the connection runs with: they tell its mode and port.
+  /// Null when this run of the app sent none: the connection was started from the tile, a shortcut
+  /// or the widget, or by the app before it was closed.
   SingboxConfigOption? _sentOptions;
+
+  /// What the connection runs with, told by the widget's background engine (home_widget_background):
+  /// it does not start the connection, so [_sentOptions] is null there, and hears its status on iOS
+  /// alone (once the core is set up); its downloads go through the connection too.
+  /// Null when not connected.
+  SingboxConfigOption? followed;
 
   /// How the core's downloads reach the connection while it runs, which they try first
   /// (FetchUrlRequest.proxy and .vpn): where the user's other apps go, the names looked up by the
   /// connection, not by this device (#2905). [noConnectionRoute] when not connected.
   ConnectionRoute get connectionRoute => switch (statusController.valueOrNull) {
-    CoreStarted() || CoreWaiting() || CoreNoAvailableProxies() || CoreHotReloading() => connectionRouteOf(_sentOptions),
-    _ => noConnectionRoute,
+    CoreStarted() || CoreWaiting() || CoreNoAvailableProxies() || CoreHotReloading() => connectionRouteOf(
+      // the core runs with the settings: it starts from the last ones sent, and a change of them
+      // reaches a running core
+      _sentOptions ?? followed ?? ref.read(ConfigOptions.singboxConfigOptions),
+    ),
+    _ => connectionRouteOf(followed),
   };
 
   // Counts the stops the app sent, so a start knows when a stop came after it.
@@ -183,12 +196,22 @@ class HiddifyCoreService with InfraLogger {
 
   ///
   /// [hwid] opens an encodify text locked for this device.
-  TaskEither<String, Unit> validateConfigByPath(String path, String tempPath, bool debug, {String hwid = ''}) {
+  TaskEither<String, Unit> validateConfigByPath(
+    String path,
+    String tempPath,
+    bool debug, {
+    String hwid = '',
+    SkippedLinksCallback? onSkipped,
+  }) {
     return TaskEither(() async {
       final request = ParseRequest(tempPath: tempPath, configPath: path, debug: false, hwid: hwid);
       try {
         final response = await _onFront((c) => c.parse(request));
         if (response.responseCode != ResponseCode.OK) return left(_parseFailure(response));
+        if (response.skippedLinks > 0) {
+          loggy.warning("${response.skippedLinks} links could not be read, the first: ${response.skippedReason}");
+          onSkipped?.call((count: response.skippedLinks, reason: response.skippedReason));
+        }
       } catch (e) {
         return left(e.toString());
       }
@@ -830,6 +853,23 @@ class HiddifyCoreService with InfraLogger {
     });
   }
 
+  /// Turns IPv4 forwarding off on the adapter that keeps the VPN from working
+  /// (CoreStatus.noAvailableProxies), until the core stops. The core then tests the proxies again.
+  TaskEither<String, Unit> disableEgressForwarding() {
+    return TaskEither(() async {
+      try {
+        final res = await core.bgClient.disableEgressForwarding(
+          Empty(),
+          options: CallOptions(timeout: const Duration(seconds: 5)),
+        );
+        if (res.code != ResponseCode.OK) return left("${res.code} ${res.message}");
+        return right(unit);
+      } on GrpcError catch (e) {
+        return left(e.message ?? e.codeName);
+      }
+    });
+  }
+
   /// Checks, through [tag] (a proxy, or a group: the proxy it uses now), whether services such as
   /// ChatGPT, Netflix or Google Search work and where they place it. The whole report comes again
   /// as each service answers, the last one done; cancelling the subscription stops the checks.
@@ -1069,13 +1109,13 @@ class HiddifyCoreService with InfraLogger {
   /// stream. It is opened again while the tunnel stays up, since the core may not listen yet, or
   /// the client may be replaced.
   void _followCoreWhilePlatformStarted() {
-    if (_coreInfoSubscription != null) return;
+    if (_platformStatus is! CoreStarted || _coreInfoSubscription != null) return;
     late final StreamSubscription<CoreInfoResponse> subscription;
     void retry() {
       // a stream that was replaced or stopped on purpose must not clear the one that replaced it
       if (!identical(_coreInfoSubscription, subscription)) return;
       _coreInfoSubscription = null;
-      if (_platformStatus is CoreStarted) Future.delayed(const Duration(seconds: 1), _followCoreWhilePlatformStarted);
+      Future.delayed(const Duration(seconds: 1), _followCoreWhilePlatformStarted);
     }
 
     _coreInfoSubscription = subscription = core.bgClient
@@ -1230,6 +1270,15 @@ class HiddifyCoreService with InfraLogger {
       config_log_level.LogLevel.fatal => LogLevel.FATAL,
       config_log_level.LogLevel.panic => LogLevel.FATAL,
     };
+  }
+
+  /// Ends what listens to the core. The widget's engine outlives the service it used for a tap
+  /// (home_widget_background): each one left a status stream open to the running connection.
+  Future<void> dispose() async {
+    _platformStatus = const CoreStatus.stopped();
+    _stopFollowingCore();
+    await stopListenSingle('');
+    await core.dispose();
   }
 
   Future<void> closeFront() => _inFrontOrder(_closeFront);

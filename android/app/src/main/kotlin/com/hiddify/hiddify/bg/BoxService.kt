@@ -30,7 +30,7 @@ import com.hiddify.hiddify.widget.HomeWidget
 import com.hiddify.hiddify.utils.coreSetupOptions
 import com.hiddify.hiddify.utils.GrpcClientProvider
 import com.hiddify.core.api.v2.hcore.ChangeHiddifySettingsRequest
-import com.hiddify.core.api.v2.hcore.CoreClient
+import com.hiddify.core.api.v2.hcore.GrpcCoreClient
 import com.hiddify.core.api.v2.hcore.MessageType
 
 import com.hiddify.core.redirectStderr
@@ -258,6 +258,7 @@ class BoxService(
             }
 
             DefaultNetworkMonitor.start()
+            BondedNetworks.start()
             activePlatformInterface = platformInterface
             // 2 = GRPC_BACKGROUND (mTLS), 4 = GRPC_BACKGROUND_INSECURE. Must match the core close.
             grpcSetupMode = if (GrpcClientProvider.usesMutualTls) 2 else 4
@@ -267,8 +268,8 @@ class BoxService(
                     platformInterface,
                 )
                 // the core trusts the client certificate stored in the base folder by itself
-                // the widget's background engine (home_widget) has no method channel to ask for
-                // the server certificate: it reads it beside the client identity. Only this core's:
+                // the widget's background engine (WidgetTapWorker) can not ask this core for the
+                // server certificate: it reads it beside the client identity. Only this core's:
                 // without it the widget sends its taps to the app (HomeWidget.coreReachable)
                 runCatching {
                     val serverCert = File(File(Settings.baseDir, "grpc"), "server.pem")
@@ -319,7 +320,11 @@ class BoxService(
         val file = File(Settings.baseDir, START_OPTIONS_FILE).takeIf { it.isFile } ?: return null
         return try {
             val options = org.json.JSONObject(file.readText()).put("enable-tun", service is VPNService)
-            val client = GrpcClientProvider.grpcClient(grpcSetupMode == 2).create(CoreClient::class)
+            // GrpcCoreClient made directly, never GrpcClient.create(CoreClient::class): that finds
+            // the class by name with reflection, which a release build's R8 renaming broke, so
+            // every start without the app (tile, widget, always-on, boot) failed (see
+            // ServiceNotification, hiddify-app#2949). proguard-rules.pro keeps the classes too.
+            val client = GrpcCoreClient(GrpcClientProvider.grpcClient(grpcSetupMode == 2))
             val reply = client.ChangeHiddifySettings()
                 .executeBlocking(ChangeHiddifySettingsRequest(hiddify_settings_json = options.toString()))
             if (reply.message_type == MessageType.EMPTY) null else "${reply.message_type} ${reply.message}"
@@ -471,6 +476,7 @@ class BoxService(
         }
         Log.i(TAG, "core closed in ${System.currentTimeMillis() - closeStart}ms")
         // after the core: until it is closed it may still ask for the default network
+        BondedNetworks.stop()
         DefaultNetworkMonitor.stop()
         withContext(Dispatchers.Main) {
             if (failure != null) {
@@ -535,6 +541,12 @@ class BoxService(
             Settings.killSwitchBlocked = false
             service.stopSelf()
             return StartCommand.NOT_RUNNING
+        }
+        // Android's restart after the process crashed, natively (the core) or not: the same start
+        // would crash again, in the background, and be restarted again. The VPN stays stopped,
+        // as after any failed start; the crash is recorded and offered when the app opens.
+        if (StartCommand.isRestartAfterCrash(intent == null, AppCrashRecorder.lastExitReason(service))) {
+            return stopAfterCrash()
         }
         if (intent == null) Log.i(TAG, "restarted by Android after it ended the process")
         val startCore = intent?.getBooleanExtra(EXTRA_START_CORE, true) ?: true
@@ -642,6 +654,23 @@ class BoxService(
         registerReceiver()
         watchKillSwitch()
         return StartCommand.RUNNING
+    }
+
+    /**
+     * Android started the sticky service again after the process crashed while it ran
+     * ([StartCommand.isRestartAfterCrash]): the core is not started again. The VPN ends as a
+     * failed start does in [teardown]: the user's connection is over (startedByUser), and with
+     * the kill switch on the traffic stays blocked until the user stops or connects again, since
+     * the core went down without a stop. Main thread.
+     */
+    private fun stopAfterCrash(): Int {
+        Log.w(TAG, "restarted by Android after the process crashed: not starting the core again")
+        Settings.startedByUser = false
+        val block = KillSwitch.on && service is VPNService
+        Settings.killSwitchBlocked = block
+        if (block) return restoreBlock()
+        service.stopSelf()
+        return StartCommand.NOT_RUNNING
     }
 
     fun onBind(intent: Intent): IBinder {

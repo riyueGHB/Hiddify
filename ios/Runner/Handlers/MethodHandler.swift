@@ -113,7 +113,8 @@ public class MethodHandler: NSObject, FlutterPlugin {
                 VPNConfig.shared.activeConfigPath = path
                 VPNConfig.shared.activeProfileName = name
                 VPNConfig.shared.grpcServiceModePort=grpcPort
-                
+                WidgetShared.saveStartedProfile(config: path)
+
                 do {
                     try await VPNManager.shared.setup()
                     try await VPNManager.shared.connect(
@@ -156,14 +157,16 @@ public class MethodHandler: NSObject, FlutterPlugin {
 //                await mainResult(true)
 //            }
         case "stop":
-            VPNManager.shared.disconnect()
-            result(true)
+            VPNManager.shared.disconnect {
+                DispatchQueue.main.async { result(true) }
+            }
         case "set_kill_switch":
             let args = call.arguments as? [String: Any]
             Task {
                 await VPNManager.shared.setKillSwitch(
                     on: args?["on"] as? Bool ?? false,
-                    allowLan: args?["allowLan"] as? Bool ?? true
+                    allowLan: args?["allowLan"] as? Bool ?? true,
+                    applePush: args?["applePush"] as? Bool ?? false
                 )
                 await mainResult(true)
             }

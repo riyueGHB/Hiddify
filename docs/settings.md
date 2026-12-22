@@ -44,6 +44,11 @@ the sing-box config from it. App-only preferences (window, language, intro, …)
    a rule "process names → Proxy" for a few apps on a desktop (#2979). The core then also drops its
    catch-all block-QUIC reject (a proxy rule keeps its own), and keeps the remote DNS as the DNS
    default. A profile cannot change it.
+7. `network-bonding` (off by default, `ConfigOptions.networkBonding`, "Combine internet connections" on the
+   routing options page): the core spreads the TCP connections to the proxies over all the networks of
+   the device (hiddify-sing-box `default_network_strategy: spread`); direct traffic and UDP proxies
+   (Hysteria2, WARP, …) stay on the default network. A profile cannot change it, as it spends mobile
+   data. On Android `BondedNetworks` keeps mobile data up while Wi-Fi is on.
 
 ## Inbound page
 
@@ -61,10 +66,12 @@ a Linux TUN without auto redirect.
 only when the new options differ from the previous ones and from what was last sent
 (`ConnectionRepository.configOptionsSnapshot`).
 
-- A change of `enable-tun` or `router-mode`: a full stop, wait for Disconnected (at most 15 s),
+- A change of `enable-tun`, `router-mode` or `network-bonding`: a full stop, wait for Disconnected (at most 15 s),
   and start again.
 - Anything else: `ConnectionNotifier.reconnect` → `HiddifyCoreService.reload`, a hot reload, with a
-  restart when the core cannot hot-reload it.
+  restart when the core cannot hot-reload it. A hot reload that builds the running config changes
+  nothing. A macOS Network Extension is reloaded over its control port, and the new config is then
+  saved in the VPN profile (`CoreInterfaceMacOS.reloadManaged`).
 - While disconnected nothing happens; the next connect sends the current options.
 
 ## Adding a setting
@@ -87,8 +94,9 @@ only when the new options differ from the previous ones and from what was last s
 - Two changes within 100 ms: the second is dropped, not delayed. The next change or connect sends it.
 - Native code also reads some preference keys: on Android, `service-mode`, `kill-switch`,
   `kill-switch-allow-lan`, `kill-switch-hold`, `per_app_proxy_*`, `started_by_user`,
-  `disable_memory_limit`, `dynamic_notification` and others (`constant/SettingsKey.kt`); on iOS,
-  `kill-switch` and `kill-switch-allow-lan` (`VPNManager.swift`). Renaming such a key breaks the
+  `network-bonding`, `disable_memory_limit`, `dynamic_notification` and others (`constant/SettingsKey.kt`); on iOS,
+  `kill-switch`, `kill-switch-allow-lan` and
+  `kill-switch-apple-push` (`VPNManager.swift`). Renaming such a key breaks the
   native side.
 - Export is `SingboxConfigOption.toJson()`; import walks the `preferences` map. A key in one and
   not the other does not round-trip.

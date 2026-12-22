@@ -330,6 +330,7 @@
           "success": "تم حفظ الملف الشخصي"
         },
         "invalidUrl": "رابط غير صالح",
+        "skippedLinks": "إعدادات تعذّرت قراءتها: ${count}\n${reason}",
         "add": {
           "failure": "فشل إضافة الملف الشخصي"
         },
@@ -476,6 +477,8 @@
         "enableAnalytics": "تفعيل التحليلات",
         "enableAnalyticsMsg": "إرسال بيانات التحليل وتقارير الأعطال من جهازك للمساعدة في تحسين التطبيق",
         "dynamicNotification": "عرض السرعة في الإشعار",
+        "externalControl": "التحكم من تطبيقات أخرى",
+        "externalControlMsg": "يمكن للاختصارات وTasker والتطبيقات الأخرى توصيل VPN وقطعه. عند الإيقاف، تفتح Hiddify فقط.",
         "hapticFeedback": "ردود الفعل اللمسية",
         "alwaysOnVpn": "VPN قيد التشغيل دائمًا",
         "actionAtClosing": "عند إغلاق النافذة",
@@ -693,6 +696,8 @@
         },
         "resolveDestination": "تحديد وجهة الاتصال",
         "ipv6Route": "IPv6",
+        "networkBonding": "دمج اتصالات الإنترنت",
+        "networkBondingHint": "يستخدم Wi-Fi وبيانات الجوال وEthernet في الوقت نفسه للوصول إلى البروكسيات. يستهلك بيانات الجوال حتى عند الاتصال بشبكة Wi-Fi.",
         "ipv6RouteHelpTitle": "لماذا IPv6 متوقف؟",
         "ipv6RouteTurnOnTitle": "تشغيل IPv6؟",
         "ipv6RouteTurnOn": "تشغيل",
@@ -1199,6 +1204,8 @@
       "notEncrypted": "السجلات غير مشفّرة",
       "title": "تعطّل Hiddify في المرة الماضية",
       "msg": "أرسل تقريرًا لنصلحه. السجلات مرفقة.",
+      "closedByDeviceTitle": "أغلق جهازك تطبيق Hiddify",
+      "closedByDeviceMsg": "توقف VPN، لكن لم يحدث تعطل. لإبقائه يعمل، أوقف توفير البطارية لتطبيق Hiddify، واسمح بالتشغيل التلقائي إن كان هاتفك يتيح هذا الإعداد.",
       "sendHiddify": "إرسال إلى Hiddify",
       "sendHiddifyMsg": "يرفع التطبيق التقرير بنفسه",
       "sent": "تم إرسال التقرير. شكرًا لك!",
@@ -1374,6 +1381,12 @@
     "errorDetails": "تفاصيل الخطأ",
     "reconnect": "إعادة الاتصال",
     "reconnectMsg": "جاري إعادة الاتصال لتطبيق التغييرات…",
+    "forwarding": {
+      "title": "إعادة توجيه IP في Windows تمنع عمل VPN",
+      "message": "إنها مفعّلة على “${adapter}”. إيقافها يوقف نقطة اتصال الجوال ومشاركة الإنترنت عليه. يعيد Hiddify تفعيلها عند قطع الاتصال.",
+      "turnOff": "إيقاف",
+      "failed": "تعذّر إيقاف إعادة توجيه IP. أوقف نقطة اتصال الجوال من إعدادات Windows، ثم حاول مرة أخرى."
+    },
     "health": {
       "title": "فحص الاتصال",
       "allGood": "حركة مرورك تمر",

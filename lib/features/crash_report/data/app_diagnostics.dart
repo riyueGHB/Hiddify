@@ -10,14 +10,16 @@ import 'package:hiddify/features/profile/data/profile_data_providers.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcommon/common.pb.dart';
+import 'package:hiddify/hiddifycore/grpc_stream_cancel.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
 import 'package:hiddify/utils/os_version.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-/// Preferences whose value is a secret or names the user's own apps: the report says only whether
-/// they are set (or how many entries a list has), never what they hold.
+/// Preferences whose value is a secret or names the user's own apps, networks or servers: the report
+/// says only whether they are set (or how many entries a list has), never what they hold.
 final _hiddenPreference = RegExp(
-  'password|secret|license|token|pairing|clean-ip|report-draft|subscription_hwid|per_app_proxy_(include|exclude)_list',
+  'password|secret|license|token|pairing|clean-ip|report-draft|subscription_hwid|per_app_proxy_(include|exclude)_list|'
+  'trusted-wifi|allowed-ips|exclude-ranges|github-proxy',
 );
 
 /// A longer value (a rule list, a JSON blob) is cut, so one preference cannot crowd out the logs.
@@ -136,6 +138,7 @@ Future<List<Map<String, Object?>>> _proxies(Ref ref) async {
   final core = ref.read(hiddifyCoreServiceProvider).core;
   final groups = await core.bgClient
       .outboundsInfo(Empty(), options: CallOptions(timeout: const Duration(seconds: 3)))
+      .cancelOnUnsubscribe
       .first;
   return [
     for (final group in groups.items)

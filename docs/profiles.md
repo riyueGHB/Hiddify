@@ -75,6 +75,10 @@ not send. Any browser on the network can also open the address and send through 
 4. `validateConfig`: sends the options with this profile's overrides (`changeOptions`), then asks
    the core to `Parse` the temporary file. **The core writes `configs/<id>.json`.** A parse error
    becomes `ProfileFailure.invalidConfig`, shown with what was received.
+   Links the core can not read next to others it can are left out of the profile: `Parse` tells how many
+   and why the first (`skipped_links`, `skipped_reason`), `onSkipped` carries it to `AddProfileNotifier` and
+   `UpdateProfileNotifier`, and the toast of an add or a single update says so. A background or bulk update
+   only logs it.
 5. `ProfileParser.withServerless` reads the stored config: when every outbound is `direct`, at least
    one is masked (`finalmask` or `tls_fragment`) and there is no endpoint, the profile gets the
    `serverless: true` header, and the profile tile shows a small "Serverless" mark (`ServerlessMark`);
@@ -172,6 +176,11 @@ in Explorer) take the same way, after a confirmation that lists their names
   built-in outbounds (`isEditableOutbound`), with a number on a tag that is taken. The profile
   changes when it is saved. On a remote profile the next update from the subscription replaces
   these edits, as it does every edit.
+- **Renaming or removing a proxy:** the `detour`s, group members and `default`s that name it follow the new
+  name, or go with it (`ConfigDocument.retarget`): a reference to no proxy fails the start of the whole
+  profile. The message of a removal says when others connected through it, and its undo restores them. The
+  JSON view keeps the last good value of a proxy while a field the form reads has the wrong type
+  (`wrongTypeField`).
 - **Sharing one proxy:** the ⋮ menu of a proxy in the config editor has "Share" (`singleProxyConfigOf`): the
   same dialog as the proxies page (copy JSON, QR, save), with that proxy alone and the proxies it dials through.
   A protected profile has no "Share" there (`ConfigEditor.canShare` from `ProfileLock.canShareConfig`), as on
@@ -185,7 +194,8 @@ in Explorer) take the same way, after a confirmation that lists their names
   members and its `default` follow a removed copy to the first one, a member or `default` whose proxy
   goes is dropped, and a group never loses its last member: its first one stays. Duplicates
   and unreadable ones are picked at first, insecure ones only by the user. Each card also marks a
-  duplicate and an unreadable item.
+  duplicate and an unreadable item. The undo here and after deleting one proxy is a toast of
+  `InAppNotificationController`, which closes by itself; a plain `SnackBar` with a button never does.
   The same is in the profile's menu (`ProfileActionsMenu`, "Clean up proxies"): it opens the profile
   page with `?cleanUp=1` (`ProfileDetailsPage.cleanUp` -> `ConfigEditor.openCleanUp`), which asks once
   per opening of the page (the page keeps that, since a change to the profile can build the editor anew);

@@ -318,6 +318,7 @@
           "success": "Profil kaydedildi"
         },
         "invalidUrl": "Geçersiz URL",
+        "skippedLinks": "Okunamayan yapılandırmalar: ${count}\n${reason}",
         "add": {
           "failure": "Profil eklenemedi"
         },
@@ -460,6 +461,8 @@
         "enableAnalytics": "Analizi aç",
         "enableAnalyticsMsg": "Uygulamayı iyileştirmeye yardımcı olmak için cihazınızdan analiz ve kilitlenme raporları gönderin",
         "dynamicNotification": "Hızı bildirimde göster",
+        "externalControl": "Diğer uygulamalardan kontrol",
+        "externalControlMsg": "Kısayollar, Tasker ve diğer uygulamalar VPN’i bağlayıp kesebilir. Kapalıyken yalnızca Hiddify’ı açarlar.",
         "hapticFeedback": "Dokunsal geri bildirim",
         "alwaysOnVpn": "Her zaman açık VPN",
         "actionAtClosing": "Pencere kapatılırken",
@@ -656,6 +659,8 @@
         },
         "resolveDestination": "Hedefi çözümle",
         "ipv6Route": "IPv6",
+        "networkBonding": "İnternet bağlantılarını birleştir",
+        "networkBondingHint": "Proxy'lerinize ulaşmak için Wi-Fi, mobil veri ve Ethernet'i aynı anda kullanır. Wi-Fi bağlıyken de mobil veri harcar.",
         "ipv6RouteHelpTitle": "IPv6 neden kapalı?",
         "ipv6RouteTurnOnTitle": "IPv6 açılsın mı?",
         "ipv6RouteTurnOn": "Aç",
@@ -1158,6 +1163,8 @@
       "notEncrypted": "Günlükler şifrelenmedi",
       "title": "Hiddify geçen sefer çöktü",
       "msg": "Düzeltebilmemiz için rapor gönderin. Günlükler de eklenir.",
+      "closedByDeviceTitle": "Cihazınız Hiddify’ı kapattı",
+      "closedByDeviceMsg": "VPN durdu, ancak bu bir çökme değildi. Açık kalması için Hiddify’da pil tasarrufunu kapatın ve telefonunuzda varsa otomatik başlatmaya izin verin.",
       "sendHiddify": "Hiddify'a gönder",
       "sendHiddifyMsg": "Uygulama raporu kendisi yükler",
       "sent": "Rapor gönderildi. Teşekkürler!",
@@ -1333,6 +1340,12 @@
     "errorDetails": "Hata ayrıntıları",
     "reconnect": "Yeniden bağlan",
     "reconnectMsg": "Değişiklikleri uygulamak için yeniden bağlanılıyor…",
+    "forwarding": {
+      "title": "Windows’taki IP iletme VPN’i engelliyor",
+      "message": "“${adapter}” için açık. Kapatırsanız bu bağdaştırıcıdaki mobil etkin nokta ve internet paylaşımı durur. Bağlantıyı kestiğinizde Hiddify yeniden açar.",
+      "turnOff": "Kapat",
+      "failed": "IP iletme kapatılamadı. Windows Ayarları’nda mobil etkin noktayı kapatıp yeniden deneyin."
+    },
     "health": {
       "title": "Bağlantı kontrolü",
       "allGood": "Trafiğiniz geçiyor",

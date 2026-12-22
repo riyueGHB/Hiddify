@@ -335,6 +335,7 @@
           "success": "配置文件已保存"
         },
         "invalidUrl": "无效的 URL",
+        "skippedLinks": "无法读取的配置：${count}\n${reason}",
         "add": {
           "failure": "添加配置文件失败"
         },
@@ -486,6 +487,8 @@
         "enableAnalytics": "开启分析",
         "enableAnalyticsMsg": "从您的设备发送分析数据和崩溃报告，帮助改进应用",
         "dynamicNotification": "在通知中显示速度",
+        "externalControl": "允许其他应用控制",
+        "externalControlMsg": "快捷方式、Tasker 和其他应用可以连接和断开 VPN。关闭后，它们只会打开 Hiddify。",
         "hapticFeedback": "触觉反馈",
         "alwaysOnVpn": "始终开启 VPN",
         "actionAtClosing": "关闭窗口时",
@@ -685,6 +688,8 @@
         "resolveDestination": "解析目的地",
         "resolveDestinationHint": "先解析域名，使 IP 规则（地区、局域网）也作用于它们；稍慢一些",
         "ipv6Route": "IPv6",
+        "networkBonding": "合并互联网连接",
+        "networkBondingHint": "同时使用 Wi-Fi、移动数据和以太网连接代理。即使已连接 Wi-Fi，也会消耗移动数据。",
         "ipv6RouteHelpTitle": "为什么 IPv6 是关闭的？",
         "ipv6RouteTurnOnTitle": "开启 IPv6？",
         "ipv6RouteTurnOn": "开启",
@@ -1198,6 +1203,8 @@
       "notEncrypted": "日志未加密",
       "title": "Hiddify 上次崩溃了",
       "msg": "发送报告，帮我们修复问题。日志会一并附上。",
+      "closedByDeviceTitle": "设备关闭了 Hiddify",
+      "closedByDeviceMsg": "VPN 已停止，但这并非应用崩溃。要使其保持开启，请为 Hiddify 关闭省电限制；如果手机有自启动设置，请允许自启动。",
       "sendHiddify": "发送给 Hiddify",
       "sendHiddifyMsg": "应用会自行上传报告",
       "sent": "报告已发送。谢谢！",
@@ -1373,6 +1380,12 @@
     "errorDetails": "错误详情",
     "reconnect": "重新连接",
     "reconnectMsg": "正在重新连接以应用更改…",
+    "forwarding": {
+      "title": "Windows 的 IP 转发阻断了 VPN",
+      "message": "“${adapter}”已开启 IP 转发。关闭后，该网卡上的移动热点和 Internet 共享会停止。断开连接时，Hiddify 会重新开启它。",
+      "turnOff": "关闭",
+      "failed": "无法关闭 IP 转发。请在 Windows 设置中关闭移动热点，然后重试。"
+    },
     "health": {
       "title": "连接检查",
       "allGood": "流量畅通",

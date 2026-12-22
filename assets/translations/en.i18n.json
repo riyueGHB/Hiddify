@@ -114,7 +114,6 @@
       "openApp": "Open Hiddify",
       "tapAgainToStop": "Tap again to stop",
       "actions": {
-        "connect": "Connect",
         "update": "Update subscription",
         "profile": "Choose profile",
         "extra": "Extra security",
@@ -573,6 +572,7 @@
           "success": "Profile saved"
         },
         "invalidUrl": "Invalid URL",
+        "skippedLinks": "Configs that couldn’t be read: ${count}\n${reason}",
         "add": {
           "failure": "Failed to add profile",
           "filesPartial": "${added} added\n${failed} failed: ${names}"
@@ -697,6 +697,7 @@
       "duplicate": "Duplicate",
       "remove": "Remove",
       "removed": "Removed $name",
+      "removedDetour": "Removed $name. Proxies that connected through it now connect directly.",
       "invalidJson": "Not valid JSON: $error",
       "notAnObject": "The config must be a JSON object.",
       "unparsable": "This config is not JSON, so it is shown as text.",
@@ -910,6 +911,8 @@
         "enableAnalytics": "Turn on analytics",
         "enableAnalyticsMsg": "Send analytics and crash reports from your device to help improve the app",
         "dynamicNotification": "Display speed in notification",
+        "externalControl": "Control from other apps",
+        "externalControlMsg": "Shortcuts, Tasker, and other apps can connect and disconnect the VPN. When off, they only open Hiddify.",
         "hapticFeedback": "Haptic feedback",
         "alwaysOnVpn": "Always-on VPN",
         "actionAtClosing": "When closing the window",
@@ -1185,6 +1188,8 @@
         "resolveDestination": "Resolve destination",
         "resolveDestinationHint": "Looks up domains first so the IP rules (region, LAN) apply to them too; a little slower",
         "ipv6Route": "IPv6",
+        "networkBonding": "Combine internet connections",
+        "networkBondingHint": "Uses Wi-Fi, mobile data, and Ethernet at the same time to reach your proxies. Uses mobile data even on Wi-Fi.",
         "ipv6RouteHelpTitle": "Why is IPv6 off?",
         "ipv6RouteTurnOnTitle": "Turn on IPv6?",
         "ipv6RouteTurnOn": "Turn on",
@@ -1848,6 +1853,9 @@
       "firewallCheck": "Check",
       "allowLan": "Allow local network",
       "allowLanSubtitle": "Printers, a NAS and your router still work while traffic is blocked.",
+      "applePush": "Push notifications through the VPN",
+      "applePushSubtitle": "Apple notifications use the proxy and stop if it's down. iOS 16.4 or later. Reconnect to apply.",
+      "applePushTurnsOn": "Turns on the kill switch.",
       "customRouting": "Custom routing",
       "customRoutingSubtitle": "Your region and routing rules apply as without the kill switch. Sites sent direct see your own IP.",
       "customRoutingWarning": {
@@ -2203,6 +2211,7 @@
         "spotify": "Opens spotify.com/premium without following its redirect, and reads the country it sends the visitor to.",
         "primeVideo": "Opens primevideo.com and reads the territory of the page, and whether it says the service is restricted there.",
         "tiktok": "Opens tiktok.com and reads the region of the page. When the page tells none, as the short page TikTok first serves some addresses does, the country of the address decides: TikTok is not offered in China, Hong Kong and India.",
+        "discord": "Asks Discord's API where its apps connect: it answers without an account. Voice and video calls are not checked.",
         "googleSearch": "Searches Google: Google sends an address it takes for a bot to a CAPTCHA page, or refuses with \"too many requests\".",
         "wikipediaEditing": "Opens the edit page of Wikipedia's sandbox, which says when edits from the address are blocked, as Wikipedia blocks open proxies and hosting networks.",
         "steam": "Opens the Steam store and reads the country it shows prices for.",
@@ -2266,6 +2275,8 @@
       "notEncrypted": "Logs are not encrypted",
       "title": "Hiddify crashed last time",
       "msg": "Send a report so we can fix it. The logs come along.",
+      "closedByDeviceTitle": "Your device closed Hiddify",
+      "closedByDeviceMsg": "The VPN stopped, but this was not a crash. To keep it on, turn off battery saving for Hiddify, and allow autostart if your phone has that setting.",
       "sendHiddify": "Send to Hiddify",
       "sendHiddifyMsg": "The app uploads the report itself",
       "sent": "Report sent. Thank you!",
@@ -2466,6 +2477,12 @@
     "reconnectMsg": "Reconnecting to apply changes…",
     "linkConnectAsk": "A link asks Hiddify to connect. Connect now?",
     "linkDisconnectAsk": "A link asks Hiddify to disconnect. Disconnect now?",
+    "forwarding": {
+      "title": "IP forwarding in Windows blocks the VPN",
+      "message": "It is on for “${adapter}”. Turning it off stops Mobile hotspot and internet sharing on it. Hiddify turns it back on when you disconnect.",
+      "turnOff": "Turn off",
+      "failed": "Couldn’t turn off IP forwarding. Turn off Mobile hotspot in Windows Settings, then try again."
+    },
     "health": {
       "title": "Connection check",
       "allGood": "Your traffic gets through",

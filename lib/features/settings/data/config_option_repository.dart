@@ -102,6 +102,10 @@ abstract class ConfigOptions {
     mapTo: (value) => value.key,
   );
 
+  /// Uses Wi-Fi, mobile data and Ethernet at once. Off by default: it spends mobile data while Wi-Fi
+  /// is on. Android reads the key too (Settings.networkBonding), to keep mobile data up.
+  static final networkBonding = PreferencesNotifier.create<bool, bool>("network-bonding", false);
+
   static final ipv6Mode = PreferencesNotifier.create<IPv6Mode, String>(
     "ipv6-mode",
     IPv6Mode.ipv4Only,
@@ -227,6 +231,12 @@ abstract class ConfigOptions {
   /// While the kill switch blocks the traffic (the core starting, or down without the user
   /// stopping it), the local network still gets through: printers, a NAS, the router.
   static final killSwitchAllowLan = PreferencesNotifier.create<bool, bool>("kill-switch-allow-lan", true);
+
+  /// iOS: Apple's push notifications (APNs) go through the VPN too (hiddify-app #3011). iOS keeps
+  /// them out of the tunnel unless its profile has both includeAllNetworks, the kill switch, and
+  /// excludeAPNs off (VPNManager.swift), so this works only while the kill switch is on. Not in
+  /// [preferences], like the kill switch.
+  static final killSwitchApplePush = PreferencesNotifier.create<bool, bool>("kill-switch-apple-push", false);
 
   /// Desktop: the privileged core keeps a system firewall rule (WFP, pf, nftables) that blocks
   /// everything outside the tunnel while the kill switch is on, so a core that crashes or is still
@@ -722,6 +732,7 @@ abstract class ConfigOptions {
     "block-quic": blockQuic,
     "unowned-tun": unownedTun,
     "default-outbound": defaultOutbound,
+    "network-bonding": networkBonding,
     "ipv6-mode": ipv6Mode,
     "remote-dns-address": remoteDnsAddress,
     "remote-dns-domain-strategy": remoteDnsDomainStrategy,
@@ -860,9 +871,14 @@ abstract class ConfigOptions {
     // };
 
     final options = _singboxConfigOptions(ref);
-    return ref.watch(killSwitch)
+    // the kill switch is the VPN's: where there is none, it would only fail the connection
+    return ref.watch(killSwitch) && PlatformUtils.hasVpn
         ? SingboxConfigOption.fromJson(
-            ConfigOptionRepository.withKillSwitch(options.toJson(), customRouting: ref.watch(killSwitchCustomRouting)),
+            ConfigOptionRepository.withKillSwitch(
+              options.toJson(),
+              customRouting: ref.watch(killSwitchCustomRouting),
+              applePush: ref.watch(killSwitchApplePush),
+            ),
           )
         : options;
   });
@@ -891,6 +907,7 @@ abstract class ConfigOptions {
       blockQuic: ref.watch(blockQuic),
       unownedTun: ref.watch(unownedTun),
       defaultOutbound: ref.watch(defaultOutbound),
+      networkBonding: ref.watch(networkBonding),
       ipv6Mode: ref.watch(ipv6Mode),
       remoteDnsAddress: ref.watch(remoteDnsAddress),
       remoteDnsDomainStrategy: ref.watch(remoteDnsDomainStrategy),
@@ -1009,14 +1026,17 @@ class ConfigOptionRepository with ExceptionHandler, InfraLogger {
     required SingboxConfigOption Function() getConfigOptions,
     bool Function() killSwitch = _off,
     bool Function() killSwitchCustomRouting = _off,
+    bool Function() killSwitchApplePush = _off,
   }) : _getConfigOptions = getConfigOptions,
        _killSwitch = killSwitch,
-       _killSwitchCustomRouting = killSwitchCustomRouting;
+       _killSwitchCustomRouting = killSwitchCustomRouting,
+       _killSwitchApplePush = killSwitchApplePush;
 
   final SharedPreferences preferences;
   final SingboxConfigOption Function() _getConfigOptions;
   final bool Function() _killSwitch;
   final bool Function() _killSwitchCustomRouting;
+  final bool Function() _killSwitchApplePush;
 
   static bool _off() => false;
 
@@ -1036,7 +1056,9 @@ class ConfigOptionRepository with ExceptionHandler, InfraLogger {
           // a profile does not undo the kill switch, nor turn it or its firewall on or off
           final kept = keepOwnBlockQuic(own, keepOwnKillSwitch(own, merged));
           return SingboxConfigOption.fromJson(
-            _killSwitch() ? withKillSwitch(kept, customRouting: _killSwitchCustomRouting()) : kept,
+            _killSwitch() && PlatformUtils.hasVpn
+                ? withKillSwitch(kept, customRouting: _killSwitchCustomRouting(), applePush: _killSwitchApplePush())
+                : kept,
           );
         }, ConfigOptionFailure.unexpected),
       );
@@ -1063,28 +1085,53 @@ class ConfigOptionRepository with ExceptionHandler, InfraLogger {
   /// rules or the region rule of the routing list. Without these, a proxy-mode app, a route around
   /// the TUN or a site of the region shows the user's own network. With [customRouting] the user
   /// has agreed that the sites their routing sends direct see their IP, so the region stays; that
-  /// traffic leaves from the core's own sockets, which the kill switch lets out.
+  /// traffic leaves from the core's own sockets, which the kill switch lets out. With [applePush],
+  /// Apple's push notifications take the proxy before any rule of the list ([_applePushRules]).
   @visibleForTesting
-  static Map<String, dynamic> withKillSwitch(Map<String, dynamic> options, {bool customRouting = false}) {
-    final rules = options['route-rule'] is Map ? (options['route-rule'] as Map)['rules'] : null;
+  static Map<String, dynamic> withKillSwitch(
+    Map<String, dynamic> options, {
+    bool customRouting = false,
+    bool applePush = false,
+  }) {
+    final routing = options['route-rule'] is Map ? (options['route-rule'] as Map).cast<String, dynamic>() : null;
+    // proto3 JSON leaves an empty list out
+    var rules = routing?['rules'] as List?;
+    if (!customRouting) {
+      rules = rules?.where((rule) => rule is! Map || rule['name'] != BuiltinRule.bypassRegion.key).toList();
+    }
+    if (applePush) {
+      // once, also when [options] already went through here
+      final names = {for (final rule in _applePushRules) rule['name']};
+      rules = [..._applePushRules, ...?rules?.where((rule) => rule is! Map || !names.contains(rule['name']))];
+    }
     return {
       ...options,
       'enable-tun': true,
       'set-system-proxy': false,
       'strict-route': true,
-      if (!customRouting) ...{
-        'region': Region.other.name,
-        if (rules is List)
-          'route-rule': {
-            ...(options['route-rule'] as Map).cast<String, dynamic>(),
-            'rules': [
-              for (final rule in rules)
-                if (rule is! Map || rule['name'] != BuiltinRule.bypassRegion.key) rule,
-            ],
-          },
-      },
+      if (!customRouting) 'region': Region.other.name,
+      if (rules != null) 'route-rule': {...?routing, 'rules': rules},
     };
   }
+
+  /// Apple's push service sent through the proxy, ahead of the rules that send Apple's services
+  /// direct: its names, and, for the connections without one, port 5223 on the ranges Apple gives
+  /// for it (support.apple.com/102266). The rest of those ranges (App Store, iCloud) is untouched.
+  static const _applePushRules = <Map<String, dynamic>>[
+    {
+      'name': 'builtin:applePushDomains',
+      'enabled': true,
+      'outbound': 'proxy',
+      'domain_suffix': ['push.apple.com'],
+    },
+    {
+      'name': 'builtin:applePushAddresses',
+      'enabled': true,
+      'outbound': 'proxy',
+      'ip_cidr': ['17.0.0.0/8', '2620:149:a44::/48', '2403:300:a42::/48', '2403:300:a51::/48', '2a01:b740:a42::/48'],
+      'port_range': ['5223'],
+    },
+  ];
 
   /// Behind extra security the remote DNS answers through the hop, which a profile's own resolver
   /// was never meant for. So whenever extra security is on when connecting, from the user's
