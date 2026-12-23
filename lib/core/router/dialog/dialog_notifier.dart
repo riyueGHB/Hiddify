@@ -37,9 +37,11 @@ import 'package:hiddify/features/profile/widget/download_failure_dialog.dart';
 import 'package:hiddify/features/profile/widget/invalid_profile_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_tags_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top.dart';
-import 'package:hiddify/features/proxy/keep_top/keep_top_widgets.dart';
+import 'package:hiddify/features/proxy/keep_top/keep_top_dialog.dart';
 import 'package:hiddify/features/proxy/widget/upload_test_dialog.dart';
 import 'package:hiddify/features/qr_image/widget/qr_codes_dialog.dart';
+import 'package:hiddify/features/route_rules/notifier/rule_proxies_provider.dart';
+import 'package:hiddify/features/route_rules/widget/rule_proxies_dialog.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hiddify/singbox/model/singbox_config_enum.dart';
@@ -219,31 +221,27 @@ class DialogNotifier extends _$DialogNotifier {
     return await _show<bool?>(UnknownDomainsWarningDialog(url: url)) ?? false;
   }
 
-  /// How many of a profile's [count] proxies run, the fastest, starting at [keep], and whether a
-  /// quick test picks them, starting at [quick]: -1 for all of them, null when dismissed.
-  Future<KeepTopChoice?> showKeepTop({
-    required int count,
-    required int keep,
-    bool quick = true,
-    bool firstFound = false,
-    List<String> countries = const [],
-    List<(String, int)> available = const [],
+  /// Which of [profile]'s [proxies] run, all of it in one dialog ([KeepTopDialog]): its override with
+  /// the choices, not saved yet; null when dismissed.
+  Future<UserOverride?> showKeepTop({
+    required ProfileEntity profile,
+    required List<ProfileProxy> proxies,
+    List<(String, int)> regions = const [],
+    int? currentPing,
   }) async {
-    return await _show<KeepTopChoice?>(
-      KeepTopDialog(
-        count: count,
-        keep: keep,
-        quick: quick,
-        firstFound: firstFound,
-        countries: countries,
-        available: available,
-      ),
+    return await _show<UserOverride?>(
+      KeepTopDialog(profile: profile, proxies: proxies, regions: regions, currentPing: currentPing),
     );
   }
 
   /// Which of [profile]'s [proxies] run, by their tags; null when dismissed.
   Future<List<String>?> showKeepTags({required ProfileEntity profile, required List<ProfileProxy> proxies}) async {
     return await _show<List<String>?>(KeepTagsDialog(profile: profile, proxies: proxies));
+  }
+
+  /// The ones of [proxies] a routing rule names, by their names; null when dismissed.
+  Future<List<String>?> showRuleProxies({required List<RuleProxy> proxies, required Iterable<String> selected}) async {
+    return await _show<List<String>?>(RuleProxiesDialog(proxies: proxies, selected: selected));
   }
 
   /// How a speed test of the proxy list runs, saved; true once saved. With [start], its button

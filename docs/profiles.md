@@ -67,14 +67,20 @@ not send. Any browser on the network can also open the address and send through 
 2. `ProfileParser.addRemote` or `updateRemote` downloads into `configs/<id>.tmp.json`:
    the core's `FetchUrl` (a Chrome TLS fingerprint), which tries its ways in turn: while connected the
    connection first (`HiddifyCoreService.connectionRoute`, see [core-link.md](core-link.md)),
-   then directly, then the fallbacks; at most `downloadAttempts` (2) rounds. Lines that are themselves subscription links are fetched too.
+   then directly, then the fallbacks; at most `downloadAttempts` (2) rounds. An answer with fewer than 3
+   usable proxies, none, or a refusal (4xx, but 401, 407 and 429) makes the core ask again as
+   `fallbackUserAgents` (Happ, mihomo, v2rayNG; `FetchUrlRequest.other_user_agents`), all at once, and keep the
+   answer with the most usable proxies; the first one stays on a tie. Entries that only carry a message (on
+   `0.0.0.0`, `127.0.0.1` or port 1) do not count. Not for GitHub, and not when the user set a user agent in the
+   settings. Lines that are themselves subscription links are fetched too.
 3. Headers are read from the HTTP response and from `#key: value` lines at the top of the body
    (`populateHeaders`, only `allowedProfileHeaders`). They give the name (`profile-title`, …),
    `subscription-userinfo` (traffic and expiry), `profile-update-interval` (hours, 1–8760) and
    profile overrides (`fragment`, `keep-top`, `extra-security`, `block-quic`).
 4. `validateConfig`: sends the options with this profile's overrides (`changeOptions`), then asks
    the core to `Parse` the temporary file. **The core writes `configs/<id>.json`.** A parse error
-   becomes `ProfileFailure.invalidConfig`, shown with what was received.
+   becomes `ProfileFailure.invalidConfig`, shown with what was received. A config without a proxy server
+   is such an error too, so an update that came empty leaves the stored config as it was.
    Links the core can not read next to others it can are left out of the profile: `Parse` tells how many
    and why the first (`skipped_links`, `skipped_reason`), `onSkipped` carries it to `AddProfileNotifier` and
    `UpdateProfileNotifier`, and the toast of an add or a single update says so. A background or bulk update
@@ -158,7 +164,9 @@ in Explorer) take the same way, after a confirmation that lists their names
   proxies from shows in the core as `<tag> § 🔓 Unblocker · Profile` (`chainProfileMemberOf`). `OvpnPrompt`
   asks for it too, names that profile in the dialog, saves the answer in that profile under the endpoint's
   own tag, and reconnects the active profile, whose config the core builds with the hop's profile again.
-- **Filter:** the profile settings (details) page has a filter section (`ProfileFilterSection`).
+- **Filter:** the profile settings (details) page has one tile (`ProfileFilterSection`) that opens
+  `KeepTopDialog`, the one place for keep top and every filter (see
+  [proxies-and-stats.md](proxies-and-stats.md#filter)); the profile's menu opens it too.
   Names, protocols and countries (by the flag in the name) each include ("only these") or exclude
   ("remove these"); insecure proxies and duplicates (the same options under another name) can be
   removed. It is stored in `UserOverride` (`keepNames`, `dropNames`, `keepProtocols`,
@@ -166,8 +174,19 @@ in Explorer) take the same way, after a confirmation that lists their names
   (`ProfileParser.filterOverride`; a subscription never sets them). The core applies it each time
   it builds the config (hiddify-core `config.FilteredProxies`), so it holds after every update, by hand or
   automatic (both reconnect the active profile), without downloading again; a filter that leaves no proxy runs them all. Saving a changed filter
-  of the active profile reconnects (`ProfileDetailsNotifier._applyFilter`). A name pattern is a
+  of the active profile reconnects (`ProfileDetailsNotifier._applyFilter`, which compares all the profile makes the core do). A name pattern is a
   regular expression without case (Go RE2 in the core), or plain text when it is not a valid one.
+  The file keeps every proxy, and so does the list of the config editor, which is what a save writes: the
+  list marks the ones the filter leaves out ("Filtered out") and says how many, as the filter is edited.
+  The app works that out itself (`filterProfile`), with the rules of `config.FilteredProxies`,
+  `config.ChosenProxies` and `config.KindProxies`; what only the running core knows (the fastest, their pings,
+  the regions by IP) is not marked. A rule changed in the core is changed there too, with a case in
+  `test/features/profile/config_editor/profile_filter_cases.json`. The cards show a proxy's name without the
+  number that keeps tags apart (`name § 3`), as the proxies page does.
+- **Searching the proxies of a profile:** while the search of the config editor is open, the details
+  page hides its settings, so the results get the whole page above a phone's keyboard
+  (`ConfigEditor.searching`, which the page owns). The settings stay in the tree: what was typed in
+  them is kept, and a save they refuse (an empty name) closes the search to show the error.
 - **Adding proxies to a profile:** "Add proxy" in the config editor (`ConfigEditor`) takes proxy
   links from a QR code (not on desktop or a TV) or the clipboard, or opens the protocol picker. The
   links go to the core's `Parse` as content (`HiddifyCoreService.parseContent`, nothing is saved;
@@ -185,21 +204,10 @@ in Explorer) take the same way, after a confirmation that lists their names
   same dialog as the proxies page (copy JSON, QR, save), with that proxy alone and the proxies it dials through.
   A protected profile has no "Share" there (`ConfigEditor.canShare` from `ProfileLock.canShareConfig`), as on
   the proxies page.
-- **Cleaning up a profile:** "Clean up proxies" in the config editor (`ConfigProblems.of`, `removeProblems`
-  in `config_document.dart`) counts three kinds and removes the ones picked, with an undo:
-  duplicates (every field but `tag` the same, key order ignored; the first copy stays and a `detour`
-  to a removed copy follows it), insecure ones (`insecureReason`, the core's rules), and unreadable
-  ones (no `type`, not a JSON object, or a type the schema does not have). Groups and built-in
-  outbounds are never touched, and an item another kept item uses as its `detour` stays. A group's
-  members and its `default` follow a removed copy to the first one, a member or `default` whose proxy
-  goes is dropped, and a group never loses its last member: its first one stays. Duplicates
-  and unreadable ones are picked at first, insecure ones only by the user. Each card also marks a
-  duplicate and an unreadable item. The undo here and after deleting one proxy is a toast of
-  `InAppNotificationController`, which closes by itself; a plain `SnackBar` with a button never does.
-  The same is in the profile's menu (`ProfileActionsMenu`, "Clean up proxies"): it opens the profile
-  page with `?cleanUp=1` (`ProfileDetailsPage.cleanUp` -> `ConfigEditor.openCleanUp`), which asks once
-  per opening of the page (the page keeps that, since a change to the profile can build the editor anew);
-  the user then saves the profile as after any edit.
+- **Duplicate and unreadable proxies:** the config editor marks them (`ConfigProblems.of` in
+  `config_document.dart`): a duplicate has every field but `tag` the same, key order ignored; an unreadable
+  one has no `type`, is not a JSON object, or has a type the schema does not have. Nothing is deleted: the
+  filter leaves duplicates and insecure ones out, and that holds after every update.
 - **The protocol picker** offers every outbound and endpoint type in
   `assets/config_editor/config_schema.json` (made by `make config-editor-assets` from
   hiddify-sing-box's `docs/schema.json`), except `hiddenProtocols` (groups and server-side

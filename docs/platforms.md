@@ -79,7 +79,7 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   flutter/flutter#196902 (3.50.3 does not). `ImpellerBackend=opengles` is no substitute: the engine
   reads it in debug and profile builds only.
 - Android has no `reset`, `set_kill_switch`, `set_always_on` or `setup_vpn`; those are iOS methods.
-- While `network-bonding` is on, `bg/BondedNetworks.kt` requests mobile data, Wi-Fi and Ethernet for as long
+- While `network-bonding` is on, `bg/CombinedNetworks.kt` requests mobile data, Wi-Fi and Ethernet for as long
   as the service runs (Android turns mobile data off on Wi-Fi otherwise), and has the core read the
   networks again when one comes, goes or changes (`DefaultNetworkListener.refresh`).
 - The home screen widget (`widget/HomeWidget.kt`) comes in four sizes, one provider each (`WidgetSize`:
@@ -134,34 +134,47 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   `stop()`.
 - The extension starts its own core when iOS starts it (On-Demand, Settings, the widget); otherwise
   it waits for the app's `Start`.
-- The widget extension (`ios/HiddifyWidget/HiddifyWidget.swift`) starts and stops the saved VPN
-  profile itself through `WidgetVPN`: the home screen widget's Hi button (`ToggleVPNIntent`, iOS 17)
-  and the Control Center toggle `HiddifyControl` (`SetVPNIntent`, iOS 18). Both start the
+- `WidgetVPN` (`ios/Shared/WidgetIntents.swift`) starts and stops the saved VPN profile without the app's
+  screen: for the home screen widget's Hi button (`ToggleVPNIntent`, iOS 17) and the Control Center toggle
+  `HiddifyControl` (`SetVPNIntent`, iOS 18). iOS runs both intents in the app's process, in the background
+  (`ForegroundContinuableIntent`). After each the app stays awake for a moment (`WidgetVPN.tellApp`,
+  `homeWidgetSwitched`): it sends the widget the server the core uses, and closes its own core, which would
+  be dead once iOS suspended the app. A tap waits up to 20 s for the tunnel (`WidgetVPN.answerLimit`): iOS
+  redraws the widget for free only when the tap ends, and may put a later redraw off by a quarter of an
+  hour. Until then the Hi button shows what the tap asked for ("Connecting…", "Disconnecting…", "Tap again
+  to stop"): it is a `Toggle`, whose two states iOS draws ahead (`WidgetToggle`, `WidgetSnapshot.tap`). A
+  second tap can not cancel the first: iOS runs it after, and one on the Hi button within a second of the
+  first one's end does nothing (`WidgetVPN.switchedAt`), or it would undo it. Both start the
   profile the core was last started with (`WidgetShared.startedProfile`). When the active one is another,
   or the app has not made the VPN profile yet, the Hi button opens the app to connect and the toggle stays
   off: before iOS 26 a control's intent opens the app always or never. A start turns On-Demand on again when Always-on is
   set (`WidgetShared.alwaysOn`). `WidgetShared.reload` refreshes the widget and the toggle whenever the
   app or the tunnel writes its status. CI checks that both
   intents are in the extension's App Intents metadata (`verify_ios_widget_intents.py`). The toggle's
-  icon is the Hiddify mark, outlined when off (`hiddify.mark`) and filled when on (`hiddify.mark.fill`), custom SF Symbols in the widget's `Assets.xcassets`
+  icon is the filled Hiddify mark, white when off and in the brand's blue when on, as the system's flashlight: a
+  custom SF Symbol in the widget's `Assets.xcassets` (`hiddify.mark.fill`)
   (Control Center draws only symbols: an image asset shows as a dashed question mark, and a drawn
-  view such as `HiddifyLogo` not at all).
+  view such as `HiddifyLogo` not at all). A symbol needs its three weights (Ultralight, Regular, Black):
+  with a single one Control Center shows an empty circle.
 - The home screen widget comes in three sizes drawn as Android's (`HiddifyWidgetViews.swift`: `SmallFace`,
   `MediumFace`, the large face; `ProfileCard`, `ProxyCard`, `Palette`). The app writes what it shows into
   the App Group (`WidgetShared`, key `widget.snapshot`, from `home_widget_sync.dart`). A tap that needs no
   screen runs the app's Dart code in the background (`WidgetActionIntent`, `HomeWidgetBackgroundWorker`):
-  settings, a profile picked in the 4x4's list (`WidgetPickIntent` opens and closes it), the subscription
-  update. While the app runs they are handed to it as on Android (`appEngineRunning`, kept by
+  settings, a profile picked in the widget's list, the subscription update. The list comes in pages, as a
+  widget shows no dialog and does not scroll: `WidgetPickIntent` opens it, turns its pages and closes it.
+  The 2x2, too small for it, opens the app's. While the app runs they are handed to it as on Android (`appEngineRunning`, kept by
   `WidgetAppEngineMark`; cleared at each launch, as a killed app leaves it behind), and the intent waits
   until the app is done, since iOS suspends it right after.
-  The update alone runs on after the intent returns, since iOS redraws a widget only then, so the widget
-  shows its ring meanwhile. The ring ends as failed when iOS gives the app no more time or the Dart code did
+  The update runs on after the intent returns, since iOS redraws a widget only then, so the widget
+  turns its arrows meanwhile: one timeline entry a second, each a turn further, as a widget runs no animation
+  of its own (only in a widget that shows the update button). They end as failed when iOS gives the app no more time or the Dart code did
   not run (`AppDelegate`), and after `WidgetShared.updateLimit` when the app's process ended with it; a tap on
   it does nothing. A tap that must ask first opens the app (`WidgetOpenIntent`), which takes the
   link from the App Group (`takeOpenLink`, `runOpenedWidgetLink`): the profile picker (over the home page),
   the kill switch, proxy mode, a chain whose terms are not agreed to. The buttons under the 4x4 are chosen
-  in the widget's settings (`WidgetButtonsIntent`). With hold-to-stop, a first tap that would stop
-  only asks for a second within 5 s (`WidgetVPN.set`, `WidgetShared.armStop`): the Hi button's while connected or
+  in the widget's settings (`WidgetButtonsIntent`). The empty room opens the app through `OpenArea`: iOS gives a tap
+  beside a widget's buttons to the nearest one, not to `widgetURL`. With hold-to-stop, a first tap that would stop
+  only asks for a second within 5 s (`WidgetVPN.tapped`, `WidgetShared.armStop`): the Hi button's while connected or
   connecting, and the Control Center toggle's, which stays on.
 - The faces fit the height iOS gives them (`FittedHiButton`, `LargeFace`): an iPhone SE's and an iPad mini's are
   lower. The gallery, Edit Widget and two VoiceOver texts come from `ios/HiddifyWidget/Localizable.xcstrings`, as iOS
@@ -186,6 +199,24 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
 - The extension has a tight memory limit. The app closes its front core when it goes to the
   background (`closeFront`) and sets it up again on return; do not open extra channels to the
   extension.
+
+### Betas and TestFlight
+
+TestFlight reviews the first build of a version in full, which takes long; a later build of the same
+version may skip that. So the betas of a version carry its number from the start:
+
+- The tags `v6.3.0.b1`, `v6.3.0.b2`, … and then `v6.3.0` (`make release` asks for the version) all
+  build the version 6.3.0. Only the build number rises, by itself (`next-build-number`).
+- The app shows `6.3.0.b1`: the Makefile takes `b1` from the tag (`APP_BETA`) and passes it as the
+  `beta` define (`Environment.beta`, `AppInfoEntity.fullVersion`). TestFlight and the system's
+  settings show 6.3.0 and the build number.
+- A beta is a dev build: Google Play's open testing, no F-Droid, the core of the draft release.
+  hiddify-core's CI makes that draft only by hand: run it there before tagging a beta.
+- Outside a store, `releaseOrder` tells the updater that 6.3.0.b1 < 6.3.0.b2 < 6.3.0.
+  `AppUpdateNotifier.autoCheck` looks for a new release after the start and while the app runs:
+  once a day, every 6 hours with beta updates on (a beta build turns them on). TestFlight updates
+  its own builds.
+- Once the App Store approves 6.3.0 it takes no more builds: the next beta needs a new version, `v6.3.1.b1`.
 
 ### iOS Simulator
 

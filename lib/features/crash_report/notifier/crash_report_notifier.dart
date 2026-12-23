@@ -102,27 +102,33 @@ class CrashReportNotifier extends Notifier<CrashReport?> {
       }
     }
     if (upgraded) {
-      // what the core archived before this version is stale as well
-      _staleBefore = now;
+      // What the core archived before this version is stale as well, at this start and at every later
+      // one: the end of the old version's run, which updating while connected causes, was offered at
+      // the second start (#3037). Written before the version, so an app closed in between does it again.
+      await ref.read(Preferences.lastSeenCrashAt.notifier).update(now.toIso8601String());
       await ref.read(Preferences.crashReportsVersion.notifier).update(version);
     }
   }
-
-  DateTime? _staleBefore;
 
   static bool _isOld(DateTime time, DateTime now) => now.difference(time) > const Duration(days: 1);
 
   Future<void> _offer(List<CrashReport> reports) async {
     // one dialog at a time: a crash while it is open is offered after it, by the next check
     if (_offering) return;
+    // the end of a run by an update of the app is no crash, and the user may not want to hear that the
+    // device closed it: a real crash from before either still is offered
+    final workingDir = ref.read(appDirectoriesProvider).requireValue.workingDir;
+    final hideClosed = ref.read(Preferences.hideClosedByDevice);
+    final skipped = reports
+        .where((report) => endedOnPurpose(workingDir, report) || (hideClosed && closedByDevice(workingDir, report)))
+        .toSet();
     final newest = crashToOffer(
-      reports,
+      reports.where((report) => !skipped.contains(report)).toList(),
       now: DateTime.now().toUtc(),
-      staleBefore: _staleBefore,
       seenKey: ref.read(Preferences.lastSeenCrashReport),
       seenAt: ref.read(Preferences.lastSeenCrashAt),
     );
-    if (newest == null) return;
+    if (newest == null) return _markSeen(skipped);
     _log.info('new crash report ${newest.name} (${newest.source}), asking to send it');
     _logExcerpt(newest);
     _offering = true;
@@ -133,10 +139,23 @@ class CrashReportNotifier extends Notifier<CrashReport?> {
       // closed, and the same crash was offered at every start (#2852).
       await ref.read(Preferences.lastSeenCrashReport.notifier).update(_seenKey(newest));
       await ref.read(Preferences.lastSeenCrashAt.notifier).update(newest.crashedAt);
+      await _markSeen(skipped);
       await ref.read(dialogNotifierProvider.notifier).showCrashReport();
     } finally {
       state = null;
       _offering = false;
+    }
+  }
+
+  /// Moves [Preferences.lastSeenCrashAt] on to the newest of [reports], never back: only the last few of
+  /// Android's records are kept, and once the one that tells how a run ended is gone, its
+  /// report would look like a crash.
+  Future<void> _markSeen(Iterable<CrashReport> reports) async {
+    for (final report in reports) {
+      final time = DateTime.tryParse(report.crashedAt);
+      final seen = DateTime.tryParse(ref.read(Preferences.lastSeenCrashAt));
+      if (time == null || (seen != null && !time.isAfter(seen))) continue;
+      await ref.read(Preferences.lastSeenCrashAt.notifier).update(report.crashedAt);
     }
   }
 
@@ -153,15 +172,15 @@ class CrashReportNotifier extends Notifier<CrashReport?> {
     }
   }
 
-  /// The crash of [reports] to offer: the newest one that is a crash, from this version, no more
-  /// than a day old, and newer than the one offered last ([seenKey], crashed at [seenAt]); null
-  /// when there is none. Only what crashed after the last offer counts: an older report left
-  /// when the newer one is pruned (the core and the app keep a few of each) is not offered again.
+  /// The crash of [reports] to offer: the newest one that is a crash, no more than a day old, and
+  /// newer than the one offered last ([seenKey], crashed at [seenAt]); null when there is none. The
+  /// first start of a new version moves [seenAt] to its own time (_dropStaleCrashes). Only what
+  /// crashed after the last offer counts: an older report left when the newer one is pruned (the
+  /// core and the app keep a few of each) is not offered again.
   @visibleForTesting
   static CrashReport? crashToOffer(
     List<CrashReport> reports, {
     required DateTime now,
-    DateTime? staleBefore,
     required String seenKey,
     required String seenAt,
   }) {
@@ -173,7 +192,7 @@ class CrashReportNotifier extends Notifier<CrashReport?> {
       final time = DateTime.tryParse(report.crashedAt)?.toUtc();
       if (time == null) return true;
       if (seen != null && !time.isAfter(seen)) return false;
-      return !_isOld(time, now) && (staleBefore == null || time.isAfter(staleBefore));
+      return !_isOld(time, now);
     }).toList()..sort((a, b) => a.crashedAt.compareTo(b.crashedAt));
     if (crashes.isEmpty) return null;
     final newest = crashes.last;

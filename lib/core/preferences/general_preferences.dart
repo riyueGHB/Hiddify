@@ -72,11 +72,16 @@ abstract class Preferences {
   static final lastSeenCrashReport = PreferencesNotifier.create<String, String>("last_seen_crash_report", "");
 
   /// When that report's crash happened (RFC 3339, UTC): a crash from before it is not offered
-  /// either, so an older report never comes back once a newer one was offered (#2852).
+  /// either, so an older report never comes back once a newer one was offered (#2852). The first
+  /// start of a new version sets it to its own time: older crashes are the old version's (#3037).
   static final lastSeenCrashAt = PreferencesNotifier.create<String, String>("last_seen_crash_at", "");
 
   /// The app version that last looked at the crash reports: a crash from an older version is dropped.
   static final crashReportsVersion = PreferencesNotifier.create<String, String>("crash_reports_version", "");
+
+  /// "Don't show again" on the dialog that says the device closed Hiddify: such an end of a run is
+  /// not shown any more; a crash still is.
+  static final hideClosedByDevice = PreferencesNotifier.create<bool, bool>("hide_closed_by_device", false);
 
   static final windowPosition = PreferencesNotifier.create<Offset?, String?>(
     "window_position",
@@ -137,9 +142,9 @@ abstract class Preferences {
     (ref) => ref.watch(perAppProxyEnabled) ? ref.watch(perAppProxyMode) : null,
   );
 
-  /// The rows the quick settings sheet shows, by key: `mode` and the QuickToggle keys (the kill
-  /// switch keeps its own ConfigOptions.killSwitchInQuickSettings). The defaults are the rows it
-  /// always had.
+  /// The rows the quick settings sheet shows, by key: `mode`, `combine` (ConfigOptions.combineNetworks)
+  /// and the QuickToggle keys (the kill switch keeps its own
+  /// ConfigOptions.killSwitchInQuickSettings). The defaults are the rows it always had.
   static final quickSettingsItems = PreferencesNotifier.create<List<String>, List<String>>(
     "quick_settings_items",
     <String>["mode", "lan", "extra", "unblocker"],

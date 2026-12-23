@@ -139,6 +139,8 @@
         "title": "Filter proxies",
         "subtitle": "Only matching proxies run. Slower ones rest.",
         "maxPing": "Highest ping (ms)",
+        "currentPing": "Current proxy: $ping ms",
+        "more": "More options",
         "protocol": "Protocol",
         "any": "Any",
         "clear": "Clear",
@@ -667,21 +669,15 @@
         "adminPreferenceReset": "Ask each time about administrator permission"
       },
       "filter": {
-        "title": "Filter",
-        "subtitle": "Applies after each subscription update",
         "keepNames": "Only names matching",
         "dropNames": "Remove names matching",
         "namesHint": "One per line: text or a regular expression",
-        "protocols": "Protocols",
-        "countries": "Countries (by the flag in the name)",
         "onlyThese": "Only these",
         "removeThese": "Remove these",
-        "onlyTheseHint": "Only the ticked ones stay. Everything else is removed.",
-        "removeTheseHint": "The ticked ones are removed. Everything else stays.",
-        "dropInsecure": "Remove insecure proxies",
-        "dropDuplicates": "Remove duplicates",
-        "dropDuplicatesHint": "The same proxy under another name",
-        "noneLeft": "If the filter leaves no proxy, all of them are used."
+        "noneLeft": "If the filter leaves no proxy, all of them are used.",
+        "noneLeftNow": "The filter leaves no proxy, so all of them are used.",
+        "filteredOut": "Filtered out",
+        "filteredOutCount": "Filtered out: $count of $total. These stay in the profile but aren’t used."
       }
     },
     "configEditor": {
@@ -750,23 +746,9 @@
         "other": "$count proxies added"
       },
       "cleanUp": {
-        "title": "Clean up proxies",
         "duplicates": "Duplicates",
-        "duplicatesHint": "Same settings as an earlier proxy, under another name. The first one stays.",
         "duplicateOf": "Same as “$name”",
-        "insecure": "Insecure",
-        "insecureHint": "Anyone on the way can read or change their traffic",
-        "unreadable": "Unreadable",
-        "unreadableHint": "No protocol, or one this app doesn’t know",
-        "nothing": "No duplicate, insecure or unreadable proxies",
-        "remove(plural, param=count)": {
-          "one": "Remove $count proxy",
-          "other": "Remove $count proxies"
-        },
-        "removed(plural, param=count)": {
-          "one": "$count proxy removed",
-          "other": "$count proxies removed"
-        }
+        "unreadableHint": "No protocol, or one this app doesn’t know"
       },
       "category": {
         "popular": "Popular",
@@ -1038,6 +1020,11 @@
             "proxyFilterRegex": "Traffic of this rule goes only through the proxies whose name matches $text.",
             "proxyFilterGroup": "Upper and lower case are the same. They get a group of their own on the proxies page, or, when only one matches, the rule uses it directly; if none matches, the main proxy is used.",
             "proxyFilterHint": "All proxies. Or only those whose name matches, e.g. 🇩🇪|germany: they get a group of their own on the proxies page, or, when only one matches, the rule uses it directly",
+            "proxyFilterContainsAny": "Traffic of this rule goes only through the proxies whose name contains any of these.",
+            "proxyFilterExactAny": "Traffic of this rule goes only through the proxies with these names.",
+            "proxyFilterChoose": "Choose proxies",
+            "proxyFilterMissing": "No proxy of the active profile matches: $names",
+            "proxyFilterMissingAll": "No proxy of the active profile matches, so this rule uses the main proxy.",
             "validProxyFilter": "A valid regular expression, like 🇩🇪|germany",
             "tileTitle(map)": {
               "name": "Name",
@@ -1188,8 +1175,8 @@
         "resolveDestination": "Resolve destination",
         "resolveDestinationHint": "Looks up domains first so the IP rules (region, LAN) apply to them too; a little slower",
         "ipv6Route": "IPv6",
-        "networkBonding": "Combine internet connections",
-        "networkBondingHint": "Uses Wi-Fi, mobile data, and Ethernet at the same time to reach your proxies. Uses mobile data even on Wi-Fi.",
+        "combineNetworks": "Combine internet connections",
+        "combineNetworksHint": "Uses Wi-Fi, mobile data, and Ethernet at the same time to reach your proxies. Uses mobile data even on Wi-Fi.",
         "ipv6RouteHelpTitle": "Why is IPv6 off?",
         "ipv6RouteTurnOnTitle": "Turn on IPv6?",
         "ipv6RouteTurnOn": "Turn on",
@@ -1273,6 +1260,7 @@
           "system": "System",
           "gvisor": "gVisor"
         },
+        "tunNotWithKillSwitch": "System and Mixed don't work with the kill switch",
         "mixedPort": "Proxy port (SOCKS5/4, HTTP)",
         "tproxyPort": "Transparent proxy port",
         "directPort": "Direct port",
@@ -2277,6 +2265,19 @@
       "msg": "Send a report so we can fix it. The logs come along.",
       "closedByDeviceTitle": "Your device closed Hiddify",
       "closedByDeviceMsg": "The VPN stopped, but this was not a crash. To keep it on, turn off battery saving for Hiddify, and allow autostart if your phone has that setting.",
+      "closedByDeviceSteps": {
+        "msg": "The VPN stopped too. This was not a crash. To help keep it on:",
+        "recents": "Keep it in recent apps",
+        "recentsMsg": "Don't swipe Hiddify away, or lock it there.",
+        "battery": "Battery",
+        "batteryMsg": "Let Hiddify run without limits.",
+        "batteryButton": "Turn off optimization",
+        "autostart": "Autostart",
+        "autostartMsg": "Allow it, if your phone has that setting.",
+        "appSettings": "Open app settings",
+        "sendReport": "Send a report",
+        "dontShowAgain": "Don't show again"
+      },
       "sendHiddify": "Send to Hiddify",
       "sendHiddifyMsg": "The app uploads the report itself",
       "sent": "Report sent. Thank you!",
@@ -2294,10 +2295,13 @@
         "prepareFailed": "Could not prepare the report. Go back and try again.",
         "uploading": "Uploading…",
         "save": "Save the report",
-        "saveDesktopMsg": "Choose where to keep it",
-        "saveMobileMsg": "In the menu, pick Save to Files or Downloads",
+        "saveMsg": "Choose where to keep it",
         "openBot": "Open the support bot and tap Start",
         "openBotButton": "Open bot",
+        "sendToBot": "Send the report to the bot",
+        "sendToBotMsg": "In the menu, pick Telegram, then the bot",
+        "sendTelegram": "Send to Telegram",
+        "download": "Download",
         "openMail": "Open your mail app",
         "openMailMsg": "A new message to $address with the subject filled in",
         "openMailButton": "Open mail",

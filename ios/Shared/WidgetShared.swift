@@ -70,6 +70,20 @@ public struct WidgetSnapshot: Codable, Equatable {
         insecure = nil
         chainState = nil
     }
+
+    /// Connected or on the way to it: the next tap on the Hi button stops.
+    var up: Bool { running || status == "connecting" }
+
+    /// Makes this what the widget shows the moment the Hi button is tapped, before the tunnel answers,
+    /// as WidgetVPN then does. Returns whether the tap only arms the kill switch's hold-to-stop;
+    /// [armed] says that the tap before it did.
+    mutating func tap(armed: Bool) -> Bool {
+        // on its way down: a tap does nothing
+        if status == "disconnecting" { return false }
+        if up, holdToStop == true, !armed { return true }
+        endConnection(status: up ? "disconnecting" : "connecting")
+        return false
+    }
 }
 
 /// A profile of the widget's list, as the app's profile card shows it (widgetProfileList).
@@ -102,6 +116,7 @@ public enum WidgetShared {
     private static let openLinkKey = "widget.openLink"
     private static let openLinkAtKey = "widget.openLinkAt"
     private static let pickingKey = "widget.picking"
+    private static let pickingPageKey = "widget.pickingPage"
     private static let stopArmedAtKey = "widget.stopArmedAt"
     private static let updatingAtKey = "widget.updatingAt"
     private static let updateResultAtKey = "widget.updateResultAt"
@@ -165,13 +180,17 @@ public enum WidgetShared {
         load().updating == true && (defaults?.double(forKey: snapshotAtKey) ?? 0) > start.timeIntervalSince1970
     }
 
-    /// Whether the large widget shows the profile list in its place (Android's 4x4 does too): opened
-    /// by its profile card, closed by its button or a pick. One for every large widget: iOS tells a
-    /// widget's intent nothing of which widget it came from.
-    public static var picking: Bool { defaults?.bool(forKey: pickingKey) ?? false }
+    /// The size (WidgetFamily) whose widgets show the profile list in their place, nil when none does:
+    /// opened by the profile's card, closed by its button or a pick. One for every widget of a size:
+    /// iOS tells a widget's intent nothing of which widget it came from.
+    public static var picking: String? { defaults?.string(forKey: pickingKey) }
 
-    public static func setPicking(_ open: Bool) {
-        defaults?.set(open, forKey: pickingKey)
+    /// The page that list was turned to, nil until it is: it opens at the active profile's.
+    public static var pickingPage: Int? { defaults?.object(forKey: pickingPageKey) as? Int }
+
+    public static func setPicking(_ size: String?, page: Int? = nil) {
+        defaults?.set(size, forKey: pickingKey)
+        defaults?.set(page, forKey: pickingPageKey)
         reload()
     }
 

@@ -44,11 +44,29 @@ the sing-box config from it. App-only preferences (window, language, intro, …)
    a rule "process names → Proxy" for a few apps on a desktop (#2979). The core then also drops its
    catch-all block-QUIC reject (a proxy rule keeps its own), and keeps the remote DNS as the DNS
    default. A profile cannot change it.
-7. `network-bonding` (off by default, `ConfigOptions.networkBonding`, "Combine internet connections" on the
+7. `network-bonding` (off by default, `ConfigOptions.combineNetworks`, "Combine internet connections" on the
    routing options page): the core spreads the TCP connections to the proxies over all the networks of
    the device (hiddify-sing-box `default_network_strategy: spread`); direct traffic and UDP proxies
    (Hysteria2, WARP, …) stay on the default network. A profile cannot change it, as it spends mobile
-   data. On Android `BondedNetworks` keeps mobile data up while Wi-Fi is on.
+   data. On Android `CombinedNetworks` keeps mobile data up while Wi-Fi is on. The user can add its
+   switch to the quick settings sheet ("Customize" there, key `combine` of
+   `Preferences.quickSettingsItems`); it is not there by default.
+
+## Routing rules
+
+A rule whose outbound is the proxy can say which proxies it uses (`ProxyFilterEditor`, sent as the
+rule's `proxy_filter`, one regular expression that `ProxyFilter` writes and reads back). "Name contains"
+and "Name is" take any number of texts, each a chip: a tap puts it back in the field to edit, and a
+text still in the field counts too. They are written as alternatives (`de\.1|fr`, `^DE 1$|^FR$`), and
+an expression of that form opens as chips; any other opens as "Regex". The proxies page names the
+rule's group by the texts (`ProxyFilter.shortName`), as the core names it by the expression.
+
+"Choose proxies" (`RuleProxiesDialog`, opened by `DialogNotifier.showRuleProxies`) ticks names from
+`ruleProxiesProvider`: the proxies of the active profile's config or, when the app cannot read it (an
+encrypted profile), those of the running core. Proxies that share a name are one entry, as the core
+matches the text before the first `§` without regard to case. The rules serve every profile, so a text
+can match nothing in the active one: its chip has a warning, and when none matches the core uses the
+main proxy, and the editor says so.
 
 ## Inbound page
 
@@ -60,11 +78,23 @@ is stored with `!` before it (`TunExcludedRange`). Tailscale's ranges are offere
 on ones go to the core as `route-exclude-address`, which ignores them behind the kill switch and on
 a Linux TUN without auto redirect.
 
+Under Apple's kill switch (`CoreInterface.killSwitchBySystem`: iOS, and macOS with a VPN profile) the
+System and Mixed TUN implementations cannot run. `TunImplementationTile` then offers only the other
+two and says why; a stored System or Mixed stays stored and comes back when the kill switch is off.
+The core runs its default stack in their place (hiddify-core `fitAppleKillSwitch`), also for a start
+from the widget or On-Demand.
+
 ## A change while connected
 
 `ConfigOptionNotifier` listens to `singboxConfigOptions`. It acts only while the service runs, and
 only when the new options differ from the previous ones and from what was last sent
 (`ConnectionRepository.configOptionsSnapshot`).
+
+A connection the app did not start (the iOS widget or Control Center, On-Demand, a VPN that outlived the
+app) has no snapshot. The new options are then compared with the ones before the change, so only what the
+user just changed decides between the two ways below. A setting changed while disconnected may not run yet
+there, as on iOS such a start uses what the core was last sent. The reload sends all the options, so it is
+applied then too; when it changes the TUN the core refuses the hot reload and is restarted.
 
 - A change of `enable-tun`, `router-mode` or `network-bonding`: a full stop, wait for Disconnected (at most 15 s),
   and start again.

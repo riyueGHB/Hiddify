@@ -12,11 +12,13 @@ import 'package:hiddify/features/profile/config_editor/config_editor_data.dart';
 import 'package:hiddify/features/profile/config_editor/model/config_document.dart';
 import 'package:hiddify/features/profile/config_editor/model/config_schema.dart';
 import 'package:hiddify/features/profile/config_editor/model/field_docs.dart';
+import 'package:hiddify/features/profile/config_editor/model/profile_filter.dart';
 import 'package:hiddify/features/profile/config_editor/pages/protocol_picker_page.dart';
 import 'package:hiddify/features/profile/config_editor/pages/proxy_editor_page.dart';
 import 'package:hiddify/features/profile/config_editor/pages/proxy_wizard_page.dart';
 import 'package:hiddify/features/profile/config_editor/widgets/protocol_avatar.dart';
 import 'package:hiddify/features/profile/details/json_editor.dart';
+import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/proxy/data/single_proxy_config.dart';
 import 'package:hiddify/features/proxy/widget/insecure_proxy.dart';
 import 'package:hiddify/hiddifycore/hiddify_core_service_provider.dart';
@@ -33,9 +35,9 @@ class ConfigEditor extends HookConsumerWidget {
     required this.json,
     required this.onChanged,
     this.padding = EdgeInsets.zero,
-    this.openCleanUp = false,
-    this.onCleanUpAsked,
     this.canShare = true,
+    this.searching,
+    this.userOverride,
   });
 
   /// The config as it was when the editor opened; later changes come from the editor itself.
@@ -43,16 +45,17 @@ class ConfigEditor extends HookConsumerWidget {
   final ValueChanged<String> onChanged;
   final EdgeInsetsGeometry padding;
 
-  /// Asks once, as soon as the schema is loaded, which duplicate, insecure or unreadable proxies to remove
-  /// ("Clean up proxies" in the profile's menu).
-  final bool openCleanUp;
-
-  /// Called when that question is shown, so the page asks no more if it builds the editor again.
-  final VoidCallback? onCleanUpAsked;
-
   /// Whether a proxy may be shared from its menu: not for a protected profile (ProfileLock.canShareConfig),
   /// whose provider did not let its proxies be shared or copied.
   final bool canShare;
+
+  /// Whether the search is open, for a page that needs it too, to give the results its room. The editor opens
+  /// and closes it, and keeps it itself when the page gives none.
+  final ValueNotifier<bool>? searching;
+
+  /// The settings of the profile the config is of, whose filter leaves some of its proxies out when the core
+  /// runs it. The list still has them all, as it is what a save writes; those are marked.
+  final UserOverride? userOverride;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,7 +64,8 @@ class ConfigEditor extends HookConsumerWidget {
     final data = ref.watch(configEditorDataProvider);
     final document = useState(useMemoized(() => ConfigDocument.tryParse(json) ?? ConfigDocument.empty()));
     final query = useState('');
-    final searching = useState(false);
+    final ownSearching = useState(false);
+    final searching = useListenable(this.searching ?? ownSearching);
     final edits = useState(0);
     final doc = document.value;
     final docs = data.value?.docs ?? FieldDocs.empty;
@@ -231,50 +235,7 @@ class ConfigEditor extends HookConsumerWidget {
     // the search): it walks every proxy, which is slow for a profile with thousands of them
     final schema = data.value?.schema;
     final problems = useMemoized(() => ConfigProblems.of(doc, schema: schema), [doc, edits.value, schema]);
-
-    /// Removes the duplicate, insecure or unreadable proxies the user picks, with an undo.
-    Future<void> cleanUp() async {
-      if (problems.isEmpty) {
-        ref.read(inAppNotificationControllerProvider).showInfoToast(s.cleanUp.nothing);
-        return;
-      }
-      final chosen = await showDialog<Set<ConfigProblem>>(
-        context: context,
-        builder: (_) => _CleanUpDialog(problems: problems, t: t),
-      );
-      if (chosen == null || chosen.isEmpty || !context.mounted) return;
-      final before = ConfigDocument(doc.root);
-      final removed = doc.removeProblems(problems, chosen);
-      if (removed == 0) return;
-      commit();
-      ref
-          .read(inAppNotificationControllerProvider)
-          .showInfoToast(
-            s.cleanUp.removed(count: removed),
-            action: (
-              label: t.common.undo,
-              onPressed: () {
-                // as in [remove]
-                if (!context.mounted) return;
-                document.value = before;
-                edits.value++;
-                onChanged(before.encode());
-              },
-            ),
-          );
-    }
-
-    final cleanUpAsked = useRef(false);
-    useEffect(() {
-      if (openCleanUp && !cleanUpAsked.value && data.hasValue) {
-        cleanUpAsked.value = true;
-        onCleanUpAsked?.call();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) unawaited(cleanUp());
-        });
-      }
-      return null;
-    }, [data.hasValue]);
+    final filter = useMemoized(() => filterProfile(doc, userOverride), [doc, edits.value, userOverride]);
 
     bool matches(Map<String, dynamic> item) {
       final q = query.value.trim().toLowerCase();
@@ -323,7 +284,8 @@ class ConfigEditor extends HookConsumerWidget {
                           style: theme.textTheme.titleMedium,
                         ),
                 ),
-                if (total > 4)
+                // an open search can always be closed, also when removals left few proxies
+                if (total > 4 || searching.value)
                   IconButton(
                     tooltip: s.search,
                     icon: Icon(searching.value ? Icons.close_rounded : Icons.search_rounded),
@@ -335,12 +297,6 @@ class ConfigEditor extends HookConsumerWidget {
                 // While searching, the field takes the row: beside these buttons a phone left
                 // it a few pixels and the typed text could not be seen (#2997).
                 if (!searching.value) ...[
-                  if (total > 1)
-                    IconButton(
-                      tooltip: s.cleanUp.title,
-                      icon: const Icon(Icons.cleaning_services_outlined),
-                      onPressed: cleanUp,
-                    ),
                   IconButton(tooltip: s.editAsJson, icon: const Icon(Icons.data_object_rounded), onPressed: editJson),
                   const Gap(4),
                   FilledButton.tonalIcon(onPressed: add, icon: const Icon(Icons.add_rounded), label: Text(s.addProxy)),
@@ -355,8 +311,19 @@ class ConfigEditor extends HookConsumerWidget {
               ),
               _ when total == 0 => _EmptyState(onAdd: add, t: t),
               _ => ListView(
+                // scrolling the results gives them the keyboard's room too
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                 children: [
+                  if (filter.noneLeft || filter.dropped.isNotEmpty)
+                    _FilterNote(
+                      text: filter.noneLeft
+                          ? t.pages.profileDetails.filter.noneLeftNow
+                          : t.pages.profileDetails.filter.filteredOutCount(
+                              count: filter.dropped.length,
+                              total: filter.total,
+                            ),
+                    ),
                   for (final kind in ConfigItemKind.values)
                     if (doc.items(kind).isNotEmpty) ...[
                       if (doc.items(ConfigItemKind.endpoint).isNotEmpty)
@@ -376,6 +343,7 @@ class ConfigEditor extends HookConsumerWidget {
                             t: t,
                             duplicateOf: problems.duplicates[(kind: kind, index: i)],
                             unreadable: problems.unreadable.contains((kind: kind, index: i)),
+                            filteredOut: filter.dropped.contains((kind: kind, index: i)),
                             onTap: () => edit(kind, i),
                             onDuplicate: () => duplicate(kind, i),
                             onShare: canShare ? () => share(kind, i) : null,
@@ -398,6 +366,30 @@ class ConfigEditor extends HookConsumerWidget {
   }
 }
 
+/// Above the list: what the profile's filter does to it.
+class _FilterNote extends StatelessWidget {
+  const _FilterNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = theme.colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.filter_alt_outlined, size: 16, color: color),
+          const Gap(8),
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: color))),
+        ],
+      ),
+    );
+  }
+}
+
 /// One proxy: its protocol, name, summary and server, with its actions; a swipe removes it.
 class _ItemCard extends StatelessWidget {
   const _ItemCard({
@@ -411,6 +403,7 @@ class _ItemCard extends StatelessWidget {
     required this.onRemove,
     this.duplicateOf,
     this.unreadable = false,
+    this.filteredOut = false,
   });
 
   final Map<String, dynamic> item;
@@ -420,6 +413,9 @@ class _ItemCard extends StatelessWidget {
 
   /// The core cannot read it: no protocol, or one it does not know.
   final bool unreadable;
+
+  /// The profile's filter leaves it out: the core does not run it.
+  final bool filteredOut;
   final FieldDocs docs;
   final Translations t;
   final VoidCallback onTap;
@@ -435,9 +431,11 @@ class _ItemCard extends StatelessWidget {
     final s = t.pages.configEditor;
     final type = textOf(item['type']) ?? '';
     final info = docs.protocol(type);
-    final tag = textOf(item['tag']);
+    // without the number that keeps tags apart, as the proxies page shows it
+    final name = baseTag(textOf(item['tag']) ?? '');
     final address = serverAddress(item);
     final reason = insecureReason(item);
+    final faded = filteredOut ? .5 : 1.0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Dismissible(
@@ -463,63 +461,89 @@ class _ItemCard extends StatelessWidget {
               padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
               child: Row(
                 children: [
-                  ProtocolAvatar(type: type, label: info.displayName),
+                  Opacity(opacity: faded, child: ProtocolAvatar(type: type, label: info.displayName)),
                   const Gap(12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          tag == null || tag.isEmpty ? info.displayName : tag,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        const Gap(2),
-                        Row(
-                          children: [
-                            if (unreadable) ...[
-                              Tooltip(
-                                message: s.cleanUp.unreadableHint,
-                                child: Icon(Icons.error_outline_rounded, size: 14, color: scheme.error),
-                              ),
-                              const Gap(4),
-                            ],
-                            if (duplicateOf case final String first) ...[
-                              Tooltip(
-                                message: s.cleanUp.duplicateOf(name: first),
-                                child: Icon(Icons.copy_all_rounded, size: 14, color: scheme.tertiary),
-                              ),
-                              const Gap(4),
-                            ],
-                            if (reason != null) ...[
-                              Tooltip(
-                                message: insecureReasonText(t, reason),
-                                child: Icon(Icons.lock_open_rounded, size: 14, color: scheme.error),
-                              ),
-                              const Gap(4),
-                            ],
-                            Flexible(
-                              child: Text(
-                                protocolSummary(item, docs),
+                        Opacity(
+                          opacity: faded,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name.isEmpty ? info.displayName : name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: reason != null ? scheme.error : scheme.onSurfaceVariant,
-                                ),
+                                style: theme.textTheme.titleSmall,
                               ),
-                            ),
-                          ],
+                              const Gap(2),
+                              Row(
+                                children: [
+                                  if (unreadable) ...[
+                                    Tooltip(
+                                      message: s.cleanUp.unreadableHint,
+                                      child: Icon(Icons.error_outline_rounded, size: 14, color: scheme.error),
+                                    ),
+                                    const Gap(4),
+                                  ],
+                                  if (duplicateOf case final String first) ...[
+                                    Tooltip(
+                                      message: s.cleanUp.duplicateOf(name: first),
+                                      child: Icon(Icons.copy_all_rounded, size: 14, color: scheme.tertiary),
+                                    ),
+                                    const Gap(4),
+                                  ],
+                                  if (reason != null) ...[
+                                    Tooltip(
+                                      message: insecureReasonText(t, reason),
+                                      child: Icon(Icons.lock_open_rounded, size: 14, color: scheme.error),
+                                    ),
+                                    const Gap(4),
+                                  ],
+                                  Flexible(
+                                    child: Text(
+                                      protocolSummary(item, docs),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: reason != null ? scheme.error : scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (address != null)
+                                Text(
+                                  address,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant.withValues(alpha: .8),
+                                    fontFamily: 'monospace',
+                                    fontFamilyFallback: const ['Menlo', 'Consolas'],
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
-                        if (address != null)
-                          Text(
-                            address,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant.withValues(alpha: .8),
-                              fontFamily: 'monospace',
-                              fontFamilyFallback: const ['Menlo', 'Consolas'],
+                        if (filteredOut)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Row(
+                              children: [
+                                Icon(Icons.filter_alt_outlined, size: 14, color: scheme.onSurfaceVariant),
+                                const Gap(4),
+                                Flexible(
+                                  child: Text(
+                                    t.pages.profileDetails.filter.filteredOut,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                       ],
@@ -560,63 +584,6 @@ class _ItemCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Which of the duplicate, insecure and unreadable proxies to remove, each with its count; pops with the
-/// ones picked. Duplicates and unreadable ones are picked at first; insecure ones only when the user says so,
-/// since they may still be the only ones that work.
-class _CleanUpDialog extends HookWidget {
-  const _CleanUpDialog({required this.problems, required this.t});
-
-  final ConfigProblems problems;
-  final Translations t;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = t.pages.configEditor.cleanUp;
-    final chosen = useState({
-      for (final p in const [ConfigProblem.duplicate, ConfigProblem.unreadable])
-        if (problems.of(p).isNotEmpty) p,
-    });
-    final count = {for (final p in chosen.value) ...problems.of(p)}.length;
-    Widget option(ConfigProblem problem, IconData icon, String title, String hint) {
-      final n = problems.of(problem).length;
-      return CheckboxListTile(
-        contentPadding: EdgeInsets.zero,
-        secondary: Icon(icon),
-        title: Text('$title ($n)'),
-        subtitle: Text(hint),
-        value: chosen.value.contains(problem),
-        onChanged: n == 0
-            ? null
-            : (v) => chosen.value = {...chosen.value.where((p) => p != problem), if (v ?? false) problem},
-      );
-    }
-
-    return AlertDialog(
-      title: Text(s.title),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            option(ConfigProblem.duplicate, Icons.copy_all_rounded, s.duplicates, s.duplicatesHint),
-            option(ConfigProblem.insecure, Icons.lock_open_rounded, s.insecure, s.insecureHint),
-            option(ConfigProblem.unreadable, Icons.error_outline_rounded, s.unreadable, s.unreadableHint),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-        ),
-        FilledButton(
-          onPressed: count == 0 ? null : () => Navigator.of(context).pop(chosen.value),
-          child: Text(s.remove(count: count)),
-        ),
-      ],
     );
   }
 }
