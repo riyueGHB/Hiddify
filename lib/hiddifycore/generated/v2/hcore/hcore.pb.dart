@@ -3024,10 +3024,12 @@ class SpeedTestRequest extends $pb.GeneratedMessage {
   factory SpeedTestRequest({
     $core.String? tag,
     $fixnum.Int64? size,
+    $core.int? parallel,
   }) {
     final result = create();
     if (tag != null) result.tag = tag;
     if (size != null) result.size = size;
+    if (parallel != null) result.parallel = parallel;
     return result;
   }
 
@@ -3044,6 +3046,7 @@ class SpeedTestRequest extends $pb.GeneratedMessage {
       package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
     ..aOS(1, _omitFieldNames ? '' : 'tag')
     ..aInt64(2, _omitFieldNames ? '' : 'size')
+    ..aI(3, _omitFieldNames ? '' : 'parallel')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -3082,6 +3085,15 @@ class SpeedTestRequest extends $pb.GeneratedMessage {
   $core.bool hasSize() => $_has(1);
   @$pb.TagNumber(2)
   void clearSize() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.int get parallel => $_getIZ(2);
+  @$pb.TagNumber(3)
+  set parallel($core.int value) => $_setSignedInt32(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasParallel() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearParallel() => $_clearField(3);
 }
 
 class GenerateWarpConfigRequest extends $pb.GeneratedMessage {
@@ -4837,6 +4849,7 @@ class ServiceCheckStep extends $pb.GeneratedMessage {
     $core.String? server,
     $core.Iterable<$core.String>? found,
     $core.String? excerpt,
+    $core.String? method,
   }) {
     final result = create();
     if (url != null) result.url = url;
@@ -4850,6 +4863,7 @@ class ServiceCheckStep extends $pb.GeneratedMessage {
     if (server != null) result.server = server;
     if (found != null) result.found.addAll(found);
     if (excerpt != null) result.excerpt = excerpt;
+    if (method != null) result.method = method;
     return result;
   }
 
@@ -4875,6 +4889,7 @@ class ServiceCheckStep extends $pb.GeneratedMessage {
     ..aOS(9, _omitFieldNames ? '' : 'server')
     ..pPS(10, _omitFieldNames ? '' : 'found')
     ..aOS(11, _omitFieldNames ? '' : 'excerpt')
+    ..aOS(12, _omitFieldNames ? '' : 'method')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4982,6 +4997,15 @@ class ServiceCheckStep extends $pb.GeneratedMessage {
   $core.bool hasExcerpt() => $_has(10);
   @$pb.TagNumber(11)
   void clearExcerpt() => $_clearField(11);
+
+  @$pb.TagNumber(12)
+  $core.String get method => $_getSZ(11);
+  @$pb.TagNumber(12)
+  set method($core.String value) => $_setString(11, value);
+  @$pb.TagNumber(12)
+  $core.bool hasMethod() => $_has(11);
+  @$pb.TagNumber(12)
+  void clearMethod() => $_clearField(12);
 }
 
 class ServiceCheckReport extends $pb.GeneratedMessage {

@@ -212,7 +212,9 @@
         "cleared": "Effacés",
         "which": "Quels proxys",
         "shown": "Affichés ($n)",
-        "chosen": "Choisis ($n)"
+        "chosen": "Choisis ($n)",
+        "parallel": "Proxys à la fois",
+        "parallelNote": "Tester plusieurs proxys à la fois est plus rapide, mais ils partagent votre connexion internet et chacun affiche une vitesse plus basse. Un par un, c'est le plus précis."
       },
       "single": {
         "share": "Partager",
@@ -681,6 +683,8 @@
       "dns": {
         "title": "DNS",
         "remoteDns": "DNS distant",
+        "remoteDnsOnly": "Utiliser uniquement votre DNS distant",
+        "remoteDnsOnlySubtitle": "Aucun serveur DNS de secours n’est utilisé pour les sites passant par le proxy. Si le vôtre ne répond plus, ils ne s’ouvriront pas.",
         "remoteDnsDomainStrategy": "Stratégie de domaine DNS distant",
         "directDns": "Résolveur de serveur sortant (direct)",
         "directDnsDomainStrategy": "Stratégie de domaine sortant",

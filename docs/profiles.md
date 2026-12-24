@@ -164,6 +164,8 @@ in Explorer) take the same way, after a confirmation that lists their names
   proxies from shows in the core as `<tag> § 🔓 Unblocker · Profile` (`chainProfileMemberOf`). `OvpnPrompt`
   asks for it too, names that profile in the dialog, saves the answer in that profile under the endpoint's
   own tag, and reconnects the active profile, whose config the core builds with the hop's profile again.
+- **The same OpenVPN answer again:** it changes no config, and a hot reload of an unchanged config does nothing,
+  so `OvpnPrompt` restarts the core then (`ConnectionNotifier.reconnect(restart: true)`).
 - **Filter:** the profile settings (details) page has one tile (`ProfileFilterSection`) that opens
   `KeepTopDialog`, the one place for keep top and every filter (see
   [proxies-and-stats.md](proxies-and-stats.md#filter)); the profile's menu opens it too.
@@ -218,6 +220,9 @@ in Explorer) take the same way, after a confirmation that lists their names
   core imports an `sstp://user:pass@host:port?sni=&insecure=1&auth=mschapv2&mppe=1#name` link, and the app only
   lists it (`protocolCatalog` leaves it in "other", `essentialFields` asks for username, password, host and TLS,
   `sstp-server` is hidden). The picker shows it once `assets/config_editor/config_schema.json` is regenerated.
+- **IKEv2 links:** the core imports a `zedsecure://` link (the ZedSecure app's: base64url JSON with a name and one
+  server) of kind `ikev2` as an `ikev2-client`. Its other kinds, a secret encrypted for that app (`zsx:`) and a
+  certificate that is only in a phone's key store are refused with the reason.
 
 ## Rules and pitfalls
 

@@ -131,6 +131,11 @@ abstract class ConfigOptions {
     validator: (value) => value.isNotBlank,
   );
 
+  /// Only [remoteDnsAddress] answers the names of what goes through the proxy: the core adds no
+  /// fallback server, and a profile's own remote DNS is not applied (#3058). Off by default, as names
+  /// do not resolve while that server does not answer. On the DNS page and the kill switch page.
+  static final remoteDnsOnly = PreferencesNotifier.create<bool, bool>("remote-dns-only", false);
+
   static final remoteDnsDomainStrategy = PreferencesNotifier.create<DomainStrategy, String>(
     "remote-dns-domain-strategy",
     DomainStrategy.auto,
@@ -323,6 +328,10 @@ abstract class ConfigOptions {
 
   /// How many proxies a speed test of the list tests, the fastest by their ping; 0 for all of them.
   static final uploadTestLimit = PreferencesNotifier.create<int, int>("upload-test-limit", 20);
+
+  /// How many proxies a speed test of the list measures at once. More end sooner, but share the
+  /// device's link, so each shows a lower speed than it has.
+  static final speedTestParallel = PreferencesNotifier.create<int, int>("speed-test-parallel", 1);
 
   /// Whether a speed test measures download or upload.
   static final speedTestDirection = PreferencesNotifier.create<SpeedTestDirection, String>(
@@ -736,6 +745,7 @@ abstract class ConfigOptions {
     "network-bonding": combineNetworks,
     "ipv6-mode": ipv6Mode,
     "remote-dns-address": remoteDnsAddress,
+    "remote-dns-only": remoteDnsOnly,
     "remote-dns-domain-strategy": remoteDnsDomainStrategy,
     "direct-dns-address": directDnsAddress,
     "direct-dns-domain-strategy": directDnsDomainStrategy,
@@ -759,6 +769,7 @@ abstract class ConfigOptions {
     "transfer-check.download-bytes": realSpeedTestDownloadBytes,
     "upload-test-size": uploadTestSize,
     "upload-test-limit": uploadTestLimit,
+    "speed-test-parallel": speedTestParallel,
     "speed-test-direction": speedTestDirection,
     "clash-api-port": clashApiPort,
     "find-process": findProcess,
@@ -911,6 +922,7 @@ abstract class ConfigOptions {
       combineNetworks: ref.watch(combineNetworks),
       ipv6Mode: ref.watch(ipv6Mode),
       remoteDnsAddress: ref.watch(remoteDnsAddress),
+      remoteDnsOnly: ref.watch(remoteDnsOnly),
       remoteDnsDomainStrategy: ref.watch(remoteDnsDomainStrategy),
       directDnsAddress: ref.watch(directDnsAddress),
       directDnsDomainStrategy: ref.watch(directDnsDomainStrategy),
@@ -1050,9 +1062,12 @@ class ConfigOptionRepository with ExceptionHandler, InfraLogger {
       Either.tryCatch(() => _getConfigOptions(), ConfigOptionFailure.unexpected).flatMap(
         (options) => Either.tryCatch(() {
           final own = options.toJson();
-          final merged = keepOwnDnsBehindExtraSecurity(
+          final merged = keepOwnRemoteDnsOnly(
             own,
-            ProfileParser.applyProfileOverride(options.toJson(), profileOverride),
+            keepOwnDnsBehindExtraSecurity(
+              own,
+              ProfileParser.applyProfileOverride(options.toJson(), profileOverride),
+            ),
           );
           // a profile does not undo the kill switch, nor turn it or its firewall on or off
           final kept = keepOwnBlockQuic(own, keepOwnKillSwitch(own, merged));
@@ -1143,6 +1158,15 @@ class ConfigOptionRepository with ExceptionHandler, InfraLogger {
     if (merged['chain-status'] != ChainStatus.extraSecurity.key) return merged;
     return {...merged, 'remote-dns-address': own['remote-dns-address']};
   }
+
+  /// While the user lets only their own remote DNS answer, a profile does not put its own in its
+  /// place; whether that is on is the user's alone.
+  @visibleForTesting
+  static Map<String, dynamic> keepOwnRemoteDnsOnly(Map<String, dynamic> own, Map<String, dynamic> merged) => {
+    ...merged,
+    'remote-dns-only': own['remote-dns-only'],
+    if (own['remote-dns-only'] == true) 'remote-dns-address': own['remote-dns-address'],
+  };
 }
 
 typedef _Preference<T, P> = StateNotifierProvider<PreferencesNotifier<T, P>, T>;

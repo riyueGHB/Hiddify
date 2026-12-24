@@ -214,7 +214,9 @@
         "cleared": "已清除",
         "which": "哪些代理",
         "shown": "顯示的 ($n)",
-        "chosen": "已選 ($n)"
+        "chosen": "已選 ($n)",
+        "parallel": "同時測試數量",
+        "parallelNote": "同時測試多個代理更快，但它們會共用您的網路，因此每個顯示的速度都會偏低。逐個測試最準確。"
       },
       "single": {
         "share": "分享",
@@ -705,6 +707,8 @@
       "dns": {
         "title": "DNS",
         "remoteDns": "遠端 DNS",
+        "remoteDnsOnly": "僅使用您的遠端 DNS",
+        "remoteDnsOnlySubtitle": "經由代理存取的網站不使用備用 DNS 伺服器。如果您的 DNS 停止回應，這些網站將無法開啟。",
         "remoteDnsDomainStrategy": "遠端 DNS 網域策略",
         "directDns": "出站伺服器解析器（直連）",
         "directDnsDomainStrategy": "出站網域策略",
