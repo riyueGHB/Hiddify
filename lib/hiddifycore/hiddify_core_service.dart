@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:fixnum/fixnum.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:grpc/grpc.dart';
 import 'package:hiddify/core/directories/directories_provider.dart';
@@ -729,6 +730,9 @@ class HiddifyCoreService with InfraLogger {
     });
   }
 
+  /// The error of [resetTunnel] when the user did not let the app add its VPN profile.
+  static const vpnPermissionRefused = 'VPN_PERMISSION';
+
   TaskEither<String, Unit> resetTunnel() {
     return TaskEither(() async {
       if (!PlatformUtils.isIOS && !PlatformUtils.isMacOS) {
@@ -736,9 +740,13 @@ class HiddifyCoreService with InfraLogger {
       }
 
       // loggy.debug("resetting tunnel");
-      final res = await core.resetTunnel();
-      if (res) {
-        return right(unit);
+      try {
+        if (await core.resetTunnel()) return right(unit);
+      } on PlatformException catch (e) {
+        return left(e.code == vpnPermissionRefused ? e.code : e.message ?? e.code);
+      } catch (e) {
+        // a core that does not stop: the user asked for this and has to hear that it failed
+        return left('$e');
       }
       return left("failed to reset tunnel");
     });
