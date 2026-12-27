@@ -10,6 +10,7 @@ import 'package:hiddify/core/directories/directories_provider.dart';
 import 'package:hiddify/core/logger/core_logger.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/features/connection/model/connection_failure.dart';
+import 'package:hiddify/features/connections/model/route_test_query.dart';
 import 'package:hiddify/features/log/model/log_level.dart' as config_log_level;
 import 'package:hiddify/features/profile/model/skipped_links.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
@@ -211,7 +212,11 @@ class HiddifyCoreService with InfraLogger {
         if (response.responseCode != ResponseCode.OK) return left(_parseFailure(response));
         if (response.skippedLinks > 0) {
           loggy.warning("${response.skippedLinks} links could not be read, the first: ${response.skippedReason}");
-          onSkipped?.call((count: response.skippedLinks, reason: response.skippedReason));
+          onSkipped?.call((
+            count: response.skippedLinks,
+            reason: response.skippedReason,
+            links: [for (final link in response.skipped) (file: null, number: link.number, reason: link.reason)],
+          ));
         }
       } catch (e) {
         return left(e.toString());
@@ -578,23 +583,16 @@ class HiddifyCoreService with InfraLogger {
   /// The failure for a start that ended stopped with an alert.
   ConnectionFailure _startFailure(CoreStopped stopped) {
     final message = stopped.message ?? "";
-    // Go words Windows errors in English, so the two texts below match on every system language.
-    // Windows refuses the TUN adapter to a process that is not elevated.
-    if (message.contains("start inbound/tun[tun-in]: configure tun interface: Access is denied.")) {
-      return const ConnectionFailure.missingPrivilege();
-    }
-    // Another adapter already has the address the core gives its TUN (172.19.0.1).
-    if (message.contains(
-      "start inbound/tun[tun-in]: configure tun interface: set ipv4 address: The object already exists.",
-    )) {
-      return const ConnectionFailure.tunAddressInUse();
-    }
+    // before the "denied" below, which would take Windows' refusal for a missing VPN permission
+    final tunFailure = ConnectionFailure.fromTunError(message);
+    if (tunFailure != null) return tunFailure;
     final alert = message.contains("denied") ? CoreAlert.requestVPNPermission : stopped.alert;
     return CoreStatus.stopped(alert: alert, message: message).getCoreAlert() ??
         ConnectionFailure.unexpected("failed to start core: $message");
   }
 
-  TaskEither<String, Unit> stop() {
+  /// [byUser]: see [CoreInterface.stop].
+  TaskEither<String, Unit> stop({bool byUser = true}) {
     return TaskEither(() async {
       loggy.debug("stopping");
       // a start still waiting gives up, whoever manages the core
@@ -605,7 +603,7 @@ class HiddifyCoreService with InfraLogger {
       if (core.managesLifecycle || core.managedStatus != null) {
         try {
           // Bound like _stopAndWait: a hung VPN channel must not leave Disconnecting forever.
-          await core.stop().timeout(
+          await core.stop(byUser: byUser).timeout(
             const Duration(seconds: 12),
             onTimeout: () {
               loggy.warning("managed core stop timed out after 12s");
@@ -632,7 +630,7 @@ class HiddifyCoreService with InfraLogger {
         loggy.error("failed to stop bg core: $e");
         // left("failed to stop core: $e");
       }
-      if (!await core.stop()) {}
+      if (!await core.stop(byUser: byUser)) {}
       statusController.add(currentState = const CoreStatus.stopped());
       if (errMsg.isNotEmpty) return left(errMsg);
       return right(unit);
@@ -689,6 +687,9 @@ class HiddifyCoreService with InfraLogger {
   TaskEither<String, Unit> restart(String path, String name, bool disableMemoryLimit) {
     return TaskEither(() async {
       loggy.debug("restarting");
+      // as in [start]: the new run would first show the errors of the last one, and the user was asked again for the
+      // password or the trust just given
+      latest = OutboundGroupList();
       if (core.managesLifecycle) {
         try {
           // a connection in the VPN service restarts there, without being torn down and installed
@@ -953,17 +954,30 @@ class HiddifyCoreService with InfraLogger {
     });
   }
 
-  /// Where a connection to [target] (a domain, an address, host:port or a URL) would go, without
-  /// opening it, from the program [process] (a process name or path, or an Android package; none when
-  /// empty) for the rules by app. A test that could not run has its error set in the response.
-  TaskEither<String, RouteTestResponse> testRoute(String target, {String network = "tcp", String process = ""}) {
+  /// Where the connection [query] describes would go, without opening it. A test that could not run has
+  /// its error set in the response. While not connected, [offline] is what a start would run: the app's
+  /// own core tests on that config, and downloads the rule sets it lacks.
+  TaskEither<String, RouteTestResponse> testRoute(
+    RouteTestQuery query, {
+    ({String configPath, SingboxConfigOption options})? offline,
+  }) {
     return TaskEither(() async {
+      final request = RouteTestRequest(
+        target: query.target,
+        address: query.address,
+        process: query.process,
+        port: query.port,
+        network: query.network,
+        configPath: offline?.configPath,
+        hiddifySettingsJson: offline == null ? null : jsonEncode(offline.options.toJson()),
+      );
       try {
-        final res = await core.bgClient.testRoute(
-          RouteTestRequest(target: target, network: network, process: process),
-          options: CallOptions(timeout: const Duration(seconds: 20)),
-        );
-        return right(res);
+        if (offline != null) {
+          final options = CallOptions(timeout: const Duration(seconds: 45));
+          return right(await _onFront((client) => client.testRoute(request, options: options)));
+        }
+        final options = CallOptions(timeout: const Duration(seconds: 20));
+        return right(await core.bgClient.testRoute(request, options: options));
       } on GrpcError catch (e) {
         loggy.warning("route test failed: $e");
         return left(e.message ?? e.codeName);
@@ -1155,7 +1169,7 @@ class HiddifyCoreService with InfraLogger {
                   // the failure stays the status: a stop that fails too is only logged, not
                   // left as an unhandled error (reported as an app crash)
                   unawaited(
-                    core.stop().then<void>(
+                    core.stop(byUser: false).then<void>(
                       (_) {},
                       onError: (Object error) => loggy.warning("stopping the service of a failed core: $error"),
                     ),

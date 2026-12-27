@@ -104,7 +104,10 @@ touched changed (a count from the subscription's header is not made the user's o
 - How many: `keepTop`, or `keepTags` picked by hand (`KeepTagsDialog`). With picks by hand the ping,
   protocol, transport and region sections are hidden: the core does not look at them then. The picker
   wakes every proxy of the active profile while it is open (`wakeAll`) and always puts back what was
-  saved (`restore`); saves run one after the other.
+  saved (`restore`); saves run one after the other. Its title, search and buttons stay in place, and
+  its filters and notes scroll with the list, so a phone has room for the rows. On a narrow screen the
+  "not connected" note is one short line, and the tray of chosen proxies shows only while the filters
+  hide some of them.
 - Highest ping: `keepTopMaxPing`, sent as `keep-top-max-ping` (ms); the core sets sing-box
   `keep_top.max_delay`. A slower proxy rests like one that does not answer, and another takes its
   place. The limits offered are five steps around the ping of the proxy in use (`pingLimits`), fixed
@@ -112,7 +115,20 @@ touched changed (a count from the subscription's header is not made the user's o
 - Protocol and region: only the ticked ones (`keepTopProtocols`, `keepTopCountries`) or all but them
   (`dropProtocols`, `dropCountries`). `keepProtocols` and `keepCountries` of older versions are still
   read, and move to the keep top ones when the user changes them.
-- Transports: `keepTopTransports`; `REALITY` is `keepTopSecurity` = `[reality]`.
+- Exit in the server's country: `keepTopSameCountry`, sent as `keep-top-same-country`; the core sets sing-box
+  `keep_top.same_country`. A proxy whose server and exit are in different countries rests, so the automatic
+  modes do not choose it. Both countries are looked up after a proxy's test, so the first pick takes longer, and
+  a proxy behind a CDN may be left out. When none fits, the core keeps a few in use anyway. A pinned or selected
+  proxy, and the ones a routing rule keeps for itself, run wherever they are. It is the user's alone: a
+  subscription can not set it.
+- Transports: `keepTopTransports`; `REALITY` is `keepTopSecurity` = `[reality]`. A proxy must be of a
+  ticked protocol and of a ticked transport. A protocol with no transport or security of its own
+  (Shadowsocks, Hysteria2, WireGuard, ...) runs when it is ticked itself, whatever the transports, and
+  not when only transports are ticked. The rule is the core's `config.KindProxies`; `isOfKinds` in
+  `keep_top.dart` is the app's one copy of it, for the counts and the config editor.
+- Beside each protocol and transport is how many proxies it brings with what is ticked in the other
+  sections (`countKinds`): `VMess 0` with gRPC ticked means the profile has no VMess over gRPC. The figure
+  in the title follows them too; pings, regions and names are not counted in it.
 - Hide: insecure (`dropInsecure`), duplicates (`dropDuplicates`), and invalid, the list's own
   (`ProxiesFilter`, preference `proxies_filter_hide_invalid`, for every profile): a config the core could
   not read never answers, and keep top rests it already. Groups and the selected proxy always stay.

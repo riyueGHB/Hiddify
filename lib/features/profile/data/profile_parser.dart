@@ -77,6 +77,7 @@ class ProfileParser with InfraLogger {
     'keep-top-quick',
     'keep-top-first-found',
     'keep-top-countries',
+    'keep-top-same-country',
     'keep-top-protocols',
     'keep-top-transports',
     'keep-top-security',
@@ -753,7 +754,8 @@ class ProfileParser with InfraLogger {
   /// `size,sleep,method` or `tlshello,size,sleep`. Anything shorter, or a size
   /// or sleep that isn't a valid range, is incomplete and turns fragmentation
   /// off entirely rather than enabling it with half the values. Returns null
-  /// when the header can't be used.
+  /// when the header can't be used. As in a proxy link, only the ClientHello is
+  /// fragmented, whatever packets the user chose for their own setting.
   @visibleForTesting
   static Map<String, dynamic>? fragmentTricks(String? value) {
     if (value == null) return null;
@@ -763,7 +765,12 @@ class ProfileParser with InfraLogger {
     final size = leadingMethod ? parts[1] : parts[0];
     final sleep = leadingMethod ? parts[2] : parts[1];
     if (OptionalRange.tryParse(size) == null || OptionalRange.tryParse(sleep) == null) return null;
-    return {'enable-fragment': true, 'fragment-size': size, 'fragment-sleep': sleep};
+    return {
+      'enable-fragment': true,
+      'fragment-packets': 'tlshello',
+      'fragment-size': size,
+      'fragment-sleep': sleep,
+    };
   }
 
   static String profileOverride({
@@ -782,6 +789,7 @@ class ProfileParser with InfraLogger {
     headers.remove('keep-top-quick');
     headers.remove('keep-top-first-found');
     headers.remove('keep-top-countries');
+    headers.remove('keep-top-same-country');
     headers.remove('keep-top-protocols');
     headers.remove('keep-top-transports');
     headers.remove('keep-top-security');
@@ -832,6 +840,10 @@ class ProfileParser with InfraLogger {
     // keep-top-countries: only proxies of these countries are kept
     if (userOverride?.keepTopCountries case final countries? when countries.isNotEmpty) {
       headers['keep-top-countries'] = countries;
+    }
+    // keep-top-same-country: only proxies whose server is in the country of their exit are kept
+    if (userOverride?.keepTopSameCountry ?? false) {
+      headers['keep-top-same-country'] = true;
     }
     // keep-top-protocols, keep-top-transports: only proxies of these protocols and transports run
     if (userOverride?.keepTopProtocols case final protocols? when protocols.isNotEmpty) {

@@ -446,12 +446,14 @@
         "openvpnTitle": "Sign in to the OpenVPN server",
         "openvpnMsg": "“${name}” asks for a user name and password. They are kept in the profile.",
         "sstpTitle": "Sign in to the SSTP server",
+        "openconnectTitle": "Sign in to the OpenConnect server",
         "wrong": "The user name or password is wrong. Try again.",
         "username": "User name",
         "trustTitle": "Trust this server?",
         "trustMsg": "The certificate of “${name}” is not signed by the authority in its profile. Trust it only if you know this server, for example when your provider gave you this fingerprint. The profile then accepts this certificate alone.",
         "trustChangedMsg": "The certificate of “${name}” is not the one you trusted. Someone may be intercepting the connection. Trust the new one only if your provider told you it changed.",
         "fingerprint": "SHA-256 fingerprint",
+        "publicKeyFingerprint": "SHA-256 fingerprint of the public key",
         "trust": "Trust",
         "saved": "Saved, reconnecting",
         "saveFailed": "Could not save it in the profile"
@@ -676,6 +678,8 @@
         "namesHint": "One per line: text or a regular expression",
         "onlyThese": "Only these",
         "removeThese": "Remove these",
+        "onlyTheseHint": "Only the ticked ones stay. Everything else is removed.",
+        "removeTheseHint": "The ticked ones are removed. Everything else stays.",
         "noneLeft": "If the filter leaves no proxy, all of them are used.",
         "noneLeftNow": "The filter leaves no proxy, so all of them are used.",
         "filteredOut": "Filtered out",
@@ -891,7 +895,7 @@
       "betaUpdates": "Beta updates",
       "betaUpdatesMsg": "Get new versions before they are released to everyone",
       "autoCheckUpdates": "Check for updates",
-      "autoCheckUpdatesMsg": "Look for a new version once a day when the app starts. New versions often get past new blocks",
+      "autoCheckUpdatesMsg": "Look for a new version when the app starts and while it runs: once a day, or every 6 hours with beta updates. New versions often get past new blocks",
       "openWorkingDir": "Open working directory",
       "sourceCode": "Source code",
       "telegramChannel": "Telegram channel",
@@ -1004,6 +1008,10 @@
         "speedDescription": "The server that downloads fastest, not the one with the lowest ping: after each test the fastest servers download 512 KB or more, one by one. Uses more data",
         "checkInterval": "Test servers every",
         "checkIntervalDefault": "$interval, the default for this goal",
+        "checkIntervalMinutes(plural)": {
+          "one": "$n minute",
+          "other": "$n minutes"
+        },
         "jitterNote": "Gaming and streaming also measure each server's jitter, how much its ping swings: a few more requests per test.",
         "realSpeedTest": "Check servers with a real transfer",
         "realSpeedTestDescription": "The fastest servers must also carry an upload and a download; one that fails is used only when nothing else works",
@@ -1334,6 +1342,7 @@
         "closedInVpn": "closed in VPN mode, unless shared",
         "proxySecret": "Proxy secret",
         "noSecret": "No secret: any app or device that reaches the port can use it",
+        "vpnNeedsSecret": "Set a proxy secret to share in VPN mode",
         "generateSecret": "Generate new",
         "removeSecret": "Remove the secret?",
         "removeSecretMsg": "Without a secret, any app on this device, and any device on the network while sharing, can use the proxy with no user or password. Remove it at your own risk.",
@@ -1579,6 +1588,7 @@
     "networkCheck": {
       "title": "Network check",
       "entry": "Check the network",
+      "entryMsg": "See what your network lets through without the VPN",
       "intro": "Tests from this device, without the VPN, what your network lets through, and suggests the kind of proxy that can get out. It takes a few seconds and makes about a dozen connections.",
       "disconnectFirst": "Disconnect first: while the VPN is on, the checks go through it and say nothing about your network.",
       "start": "Check",
@@ -1622,6 +1632,10 @@
         "open": {
           "title": "The network looks open",
           "text": "TLS reaches every site tested. Any protocol should work."
+        },
+        "openNoUdp": {
+          "title": "Open, but UDP looks blocked",
+          "text": "TLS reaches every site tested, but QUIC gets no answer. Use proxies over TLS: Hysteria2, TUIC, WireGuard and others over UDP may not work."
         },
         "tls": {
           "title": "Use proxies over TLS",
@@ -1838,7 +1852,7 @@
       "notRunning": "Connect to see what goes through the VPN.",
       "empty": "No connections right now.",
       "error": "Could not read the connections: ${message}",
-      "filter": "Search connections, or type a site to test its route",
+      "filter": "Search, or type a site to test",
       "noMatch": "No connection to ${query} right now. Test where one would go:",
       "testRoute": "Test route",
       "routeOf": "Route of ${query}",
@@ -1853,8 +1867,14 @@
         "title": "Test a route",
         "subtitle": "Where would a site go? Nothing is opened.",
         "hint": "Domain, IP address or link",
-        "appHint": "From an app (optional): chrome, chrome.exe, firefox",
-        "appHintAndroid": "From an app (optional): com.android.chrome",
+        "site": "Site",
+        "address": "IP address (optional)",
+        "addressHelp": "Used instead of asking DNS",
+        "app": "App (optional)",
+        "chooseApp": "Choose an app",
+        "port": "Port",
+        "offlineNote": "Not connected, so DNS was not asked. To check rules by IP address too, enter the site's IP address.",
+        "missingRuleSets": "Could not download these rule lists, so they were not checked: ${names}",
         "test": "Test",
         "dnsAnswer": "DNS answer",
         "dnsServers": "DNS servers",
@@ -2226,12 +2246,14 @@
         "editingBlocked": "Edits from this address are blocked",
         "notOffered": "Not offered in this region",
         "challenge": "The site asks the browser to prove it is a person",
-        "googlePlaces": "Google's own page takes this address for ${country}; Gemini goes by where the address is",
+        "googlePlaces": "Google takes this address for ${country} and may go by that country",
         "offeredFrom": "On sale from ${price}",
         "noPlan": "The page offers no plan and gives no reason",
         "addressCountry": "The page tells no region; the country of the address decides",
         "telegramAppsOnly": "The apps connect, but t.me does not open",
-        "telegramSiteOnly": "t.me opens, but Telegram's server does not answer the apps"
+        "telegramSiteOnly": "t.me opens, but Telegram's server does not answer the apps",
+        "awsSiteOnly": "aws.amazon.com opens, but the console's sign-in page does not",
+        "awsConsoleOnly": "The console's sign-in page opens, but aws.amazon.com does not"
       },
       "sheet": {
         "howChecked": "How it is checked",
@@ -2251,10 +2273,10 @@
       "about": {
         "chatgpt": "Asks OpenAI's API whether the country is supported: it answers \"unsupported_country\" where ChatGPT is not offered. The country is where Cloudflare, in front of chatgpt.com, places the address.",
         "claude": "Opens claude.ai without following its redirect: where Claude is not offered, it sends the visitor to an \"unavailable in region\" page. The country is where Cloudflare, in front of claude.ai, places the address.",
-        "gemini": "Opens gemini.google.com, which must answer without a CAPTCHA, looks up the country of the address the services see, and finds it in Google's list of countries where Gemini is offered. Google's own page sometimes takes the exits of VPNs for the countries their users come from; that is shown, but does not decide.",
+        "gemini": "Opens gemini.google.com, which must answer without a CAPTCHA, looks up the country of the address the services see, and finds it in Google's list of countries where Gemini is offered. Google's own page sometimes takes the exits of VPNs for the countries their users come from. If Gemini isn't offered in that country, the result is Unknown.",
         "grok": "Opens grok.com and reads the country xAI places the address in, and whether the page says Grok is not available there.",
         "copilot": "Opens copilot.microsoft.com, which must answer, and reads the region Bing, whose services Copilot shares, places the address in.",
-        "antigravity": "Opens antigravity.google, which must answer, looks up the country of the address the services see, and finds it in Google's list of countries where Antigravity is offered. Antigravity also goes by the country of your Google account, which no check can see.",
+        "antigravity": "Opens antigravity.google, which must answer, looks up the country of the address the services see, and finds it in Google's list of countries where Antigravity is offered. If Google takes the address for a country that isn't in the list, the result is Unknown. Antigravity also goes by the country of your Google account, which no check can see.",
         "netflix": "Opens a Netflix original, offered wherever Netflix is, and a licensed title, offered only where Netflix takes the address for a home. The country is in the address Netflix redirects to. Only the original: originals only.",
         "youtubePremium": "Opens youtube.com/premium and looks for a plan on sale (its price, the trial button). YouTube sells Premium only where it places the address, and says \"Premium is not available in your country\" elsewhere; its \"ad-free\" text and country are on the page everywhere, so they decide nothing alone.",
         "spotify": "Opens spotify.com/premium without following its redirect, and reads the country it sends the visitor to.",
@@ -2265,11 +2287,13 @@
         "googleSearch": "Searches Google: Google sends an address it takes for a bot to a CAPTCHA page, or refuses with \"too many requests\".",
         "wikipediaEditing": "Opens the edit page of Wikipedia's sandbox, which says when edits from the address are blocked, as Wikipedia blocks open proxies and hosting networks.",
         "steam": "Opens the Steam store and reads the country it shows prices for.",
-        "notebooklm": "Opens notebooklm.google.com, which must answer without a CAPTCHA, looks up the country of the address the services see, and finds it in Google's list of countries where NotebookLM is offered, those of the Gemini web app. NotebookLM also goes by the country of your Google account, which no check can see.",
+        "notebooklm": "Opens notebooklm.google.com, which must answer without a CAPTCHA, looks up the country of the address the services see, and finds it in Google's list of countries where NotebookLM is offered, those of the Gemini web app. If Google takes the address for a country that isn't in the list, the result is Unknown. NotebookLM also goes by the country of your Google account, which no check can see.",
         "qwen": "Opens chat.qwen.ai, which must answer without turning the address away or saying Qwen is not available in the region. Qwen publishes no list of countries, so nothing else decides; the country shown is the address's.",
         "metaAi": "Opens meta.ai, the site of the Meta AI app and its Muse models, which must answer without turning the address away or saying Meta AI is not available in the region. Meta offers it nowhere in the sanctioned countries, Russia and China: there the country of the address decides.",
+        "perplexity": "Opens perplexity.ai. If the site first asks the browser to prove it is a person, as it does for many proxies, asks Perplexity's API instead, which answers without an account. The country shown is the one the site places the address in.",
         "youtubeMusic": "Opens youtube.com/musicpremium and looks for a plan on sale (its price, the trial button), as for YouTube Premium. YouTube sells Music Premium only where it places the address, and says \"Premium is not available in your country\" elsewhere.",
         "playstation": "Opens playstation.com without following its redirect. Sony's network turns away addresses it distrusts (\"Access Denied\") and sends the others to the site of their country. PlayStation Network is not offered in Russia, Belarus and the sanctioned countries.",
+        "aws": "Opens aws.amazon.com and the sign-in page of the AWS console. If only one of them opens, the result is Partly. AWS also goes by the country and the payment card of your account, which no check can see.",
         "ipType": "Asks ipquery.io where the address the services see is, and whether it belongs to a datacenter, a VPN, a proxy or Tor, which is what makes sites turn it away, with its risk score and network. Cloudflare tells the country when ipquery.io does not answer."
       },
       "address": {
@@ -2313,7 +2337,8 @@
       "hidePassword": "Hide password"
     },
     "qrScanner": {
-      "notFound": "No QR code found in this image"
+      "notFound": "No QR code found in this image",
+      "cameraFailed": "The camera didn’t start. You can choose an image of the code instead."
     },
     "crashReport": {
       "recommended": "Recommended",
@@ -2417,6 +2442,8 @@
       "pickByHand": "Choose the proxies yourself",
       "region": "Region",
       "anyRegion": "Any region",
+      "sameCountry": "Exit in the server's country",
+      "sameCountryHint": "Leaves out proxies whose server and exit are in different countries, and some behind a CDN",
       "kind": "Protocol",
       "anyKind": "Any protocol",
       "protocols": "Protocols",

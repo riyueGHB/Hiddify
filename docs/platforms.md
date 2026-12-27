@@ -68,6 +68,9 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
 - The status goes from `BoxService` through AIDL (`IServiceCallback`) to `MainActivity` and the event
   channels. Alerts cross AIDL as enum ordinals: never reorder `constant/Alert.kt`.
 - Per-app proxy: `VPNService` reads the `per_app_proxy_*` preferences itself.
+- The widget never calls `VpnService.prepare` while it is drawn: that call ends another app's running VPN
+  (`VpnPermission.given` asks AppOps instead).
+- While only the kill switch's block is left, the notification's Stop ends it, also with hold-to-stop.
 - The kill switch is the app's own blocking TUN (`bg/KillSwitch.kt`), not the system's. A block
   put up after the core went down is kept in the native-only `kill_switch_blocked` preference: when
   Android ends the process and restarts the service, `BoxService.restoreBlock` puts it up again
@@ -92,6 +95,10 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   launcher picks the form by size and the 4x4 shows its own profile list; before, `HomeWidget.pick` picks it
   from the size the launcher reports. Change `room` with the layouts (`res/layout/widget_*.xml`; their `_fa`
   copies come from `tool/gen_widget_fa_layouts.py`).
+- Texts Android shows without the app (the app icon's menu, the launcher's widget list, the notification, the
+  widget before the app ran) are in `res/values/strings.xml` and follow the phone's language, not the app's.
+  `values-fa`, `values-ru` and `values-zh-rCN` translate them, all of them (`android_strings_test.dart`); other
+  languages show English. A text the app has too is the same in `assets/translations`: change both.
 - The widget shows the app's snapshot (`lib/features/home_widget/home_widget_sync.dart`), with the service's
   status when that is newer. A stop takes the connection's keys (server, ping) out of the snapshot, and a
   change made without the app leaves its time as it was, or an old status would win. Its Hi button starts and stops the service without the app. Before the core
@@ -286,8 +293,10 @@ the submodule with `make build-ios-libs`.
 - The root service cannot set the user's system proxy; the app's own core does it
   (`_applyServiceSystemProxy`) and must restore it on stop, service loss and engine crash.
 - The kill switch is a firewall rule held by the service (macOS too, in builds with the tunnel
-  service). It stays through a crash; turning the kill switch off and stopping the service itself
-  remove it. `killSwitchFirewallReconcilerProvider` releases a leftover one, and when the release
+  service). It stays through a crash and a start that failed: a stop the app makes by itself says so
+  (`AdminBgStopRequest.keep_kill_switch`, from the `byUser` that every `CoreInterface.stop` is given), as the
+  service takes any other for the user's and removes the rule. Turning the kill switch off and stopping the
+  service itself remove it too. `killSwitchFirewallReconcilerProvider` releases a leftover one, and when the release
   fails `_releaseFirewall` offers to try again with the administrator prompt.
 - Windows: `windows/runner/` (single instance, the `desktop_status`, `session` and `hotkeys` channels),
   `windows/launcher/` (the portable launcher), `windows/packaging/` (Inno, MSIX); see also

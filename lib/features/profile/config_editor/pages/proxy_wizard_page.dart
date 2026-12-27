@@ -55,6 +55,9 @@ class ProxyWizardPage extends HookConsumerWidget {
     final tlsNode = properties['tls'];
     final transportNode = properties['transport'];
     final hasTransport = transportNode?.kind == SchemaKind.discriminated;
+    // OpenVPN, OpenConnect and MASQUE always run in TLS of their own: their `tls` has no `enabled` and no `utls`,
+    // and the core refuses a config that has them
+    final hasSecurity = tlsNode?.properties.containsKey('enabled') ?? false;
     final tlsRequired = tlsRequiredProtocols.contains(type);
 
     final draft = useMemoized(() {
@@ -82,7 +85,7 @@ class ProxyWizardPage extends HookConsumerWidget {
       _Step.basics,
       if (credentials.isNotEmpty) _Step.credentials,
       if (hasTransport) _Step.transport,
-      if (tlsNode != null) _Step.security,
+      if (hasSecurity) _Step.security,
       _Step.review,
     ];
     final index = useState(0);
@@ -155,7 +158,16 @@ class ProxyWizardPage extends HookConsumerWidget {
           ),
         if (tags.contains(draft['tag'])) Text(s.tagTaken, style: TextStyle(color: theme.colorScheme.error)),
         for (final key in basics)
-          SchemaField(scope: scope, parent: draft, name: key, node: properties[key]!, path: at([key]), removable: false),
+          SchemaField(
+            scope: scope,
+            parent: draft,
+            name: key,
+            node: properties[key]!,
+            path: at([key]),
+            removable: false,
+            // stepValid asks for the server and the port of every protocol
+            isRequired: true,
+          ),
       ],
       if (step == _Step.credentials)
         for (final key in credentials)

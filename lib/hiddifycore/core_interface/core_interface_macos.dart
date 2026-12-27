@@ -293,7 +293,7 @@ class CoreInterfaceMacOS extends CoreInterfaceDesktop {
     _suppressClientChanges = true;
     try {
       // Quiet: do not publish Stopped mid-connect (that flashed "tap to connect" with no error).
-      await stop(quiet: true);
+      await stop(byUser: false, quiet: true);
       _status.add(const CoreStatus.starting());
       if (useTunnel) {
         _usingVPN = true;
@@ -394,7 +394,7 @@ class CoreInterfaceMacOS extends CoreInterfaceDesktop {
               configContent: snapshot.$1,
               configName: name,
               settingsJson: settings,
-              resources: snapshot.$2,
+              resources: snapshot.$2.entries,
               disableMemoryLimit: disableMemoryLimit,
               ownerPid: pid,
               proxyOnly: proxyOnly,
@@ -420,12 +420,12 @@ class CoreInterfaceMacOS extends CoreInterfaceDesktop {
 
   /// Stops the root engine via AdminBg.Stop (Core.Stop is intentionally denied on :18020).
   /// Returns true when the RPC completed without error.
-  Future<bool> _stopAdminBgEngine() async {
+  Future<bool> _stopAdminBgEngine({required bool byUser}) async {
     final client = _adminBgClientOrNull();
     if (client == null) return false;
     final sw = Stopwatch()..start();
     try {
-      await client.stop(Empty()).timeout(const Duration(seconds: 8));
+      await client.stop(AdminBgStopRequest(keepKillSwitch: !byUser)).timeout(const Duration(seconds: 8));
       loggy.warning('macOS stop: AdminBg.Stop ok in ${sw.elapsedMilliseconds}ms');
       return true;
     } catch (error) {
@@ -435,7 +435,10 @@ class CoreInterfaceMacOS extends CoreInterfaceDesktop {
   }
 
   @override
-  Future<bool> stop({bool quiet = false}) async {
+  Future<bool> stop({required bool byUser, bool quiet = false}) => _stop(byUser: byUser, quiet: quiet);
+
+  /// [nativeWait] bounds how long macOS is waited for to end the VPN; its own 60 s when null.
+  Future<bool> _stop({required bool byUser, bool quiet = false, Duration? nativeWait}) async {
     final total = Stopwatch()..start();
     _startingVPN = false;
     if (!quiet) {
@@ -455,7 +458,7 @@ class CoreInterfaceMacOS extends CoreInterfaceDesktop {
       // another `Hiddify --tunnel disconnect` (the double-stop was the long hang).
       var engineStopped = false;
       if (stopEngine) {
-        engineStopped = await _stopAdminBgEngine();
+        engineStopped = await _stopAdminBgEngine(byUser: byUser);
       } else {
         loggy.warning(
           'macOS stop: skip AdminBg.Stop (quiet=$quiet tunnel=$_tunnelServiceAvailable '
@@ -473,6 +476,8 @@ class CoreInterfaceMacOS extends CoreInterfaceDesktop {
         final nativeSw = Stopwatch()..start();
         final state = await _methods.invokeMapMethod<String, dynamic>('stop', {
           if (engineStopped) 'engineStopped': true,
+          if (!byUser) 'keepKillSwitch': true,
+          if (nativeWait != null) 'timeout': nativeWait.inSeconds,
         });
         loggy.warning('macOS stop: native stop in ${nativeSw.elapsedMilliseconds}ms (engineStopped=$engineStopped)');
         if (state != null) _receiveState(state);
@@ -527,14 +532,19 @@ class CoreInterfaceMacOS extends CoreInterfaceDesktop {
   Future<bool> resetTunnel() async {
     final hasProfile = _vpnAvailable || _tunnelServiceAvailable;
     try {
-      await stop();
-    } catch (e) {
-      // the profile is reset because something hangs: removing it ends the VPN, whether its core answers or not
-      if (!hasProfile) rethrow;
-      loggy.warning('the core did not stop before the reset of the VPN profile: $e');
+      try {
+        await _stop(byUser: true, nativeWait: const Duration(seconds: 5));
+      } catch (e) {
+        // the profile is reset because something hangs: removing it ends the VPN, whether its core answers or not
+        if (!hasProfile) rethrow;
+        loggy.warning('the core did not stop before the reset of the VPN profile: $e');
+      }
+      if (hasProfile) await _methods.invokeMethod<void>('reset');
+      return true;
+    } finally {
+      // a stop that failed said "stopping" and nothing after it, which left the home button dead
+      _status.add(const CoreStatus.stopped());
     }
-    if (hasProfile) await _methods.invokeMethod<void>('reset');
-    return true;
   }
 
   /// The tunnel service (root launchd) keeps the kill switch's firewall; a Network Extension cannot.

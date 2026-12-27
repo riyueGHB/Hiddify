@@ -1890,6 +1890,7 @@ class ParseResponse extends $pb.GeneratedMessage {
     $core.bool? needPassword,
     $core.int? skippedLinks,
     $core.String? skippedReason,
+    $core.Iterable<SkippedLink>? skipped,
   }) {
     final result = create();
     if (responseCode != null) result.responseCode = responseCode;
@@ -1900,6 +1901,7 @@ class ParseResponse extends $pb.GeneratedMessage {
     if (needPassword != null) result.needPassword = needPassword;
     if (skippedLinks != null) result.skippedLinks = skippedLinks;
     if (skippedReason != null) result.skippedReason = skippedReason;
+    if (skipped != null) result.skipped.addAll(skipped);
     return result;
   }
 
@@ -1921,6 +1923,7 @@ class ParseResponse extends $pb.GeneratedMessage {
     ..aOB(6, _omitFieldNames ? '' : 'needPassword')
     ..aI(7, _omitFieldNames ? '' : 'skippedLinks')
     ..aOS(8, _omitFieldNames ? '' : 'skippedReason')
+    ..pPM<SkippedLink>(9, _omitFieldNames ? '' : 'skipped', subBuilder: SkippedLink.create)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -2017,6 +2020,75 @@ class ParseResponse extends $pb.GeneratedMessage {
   $core.bool hasSkippedReason() => $_has(7);
   @$pb.TagNumber(8)
   void clearSkippedReason() => $_clearField(8);
+
+  /// each of those links; the first 200 when there are more
+  @$pb.TagNumber(9)
+  $pb.PbList<SkippedLink> get skipped => $_getList(8);
+}
+
+/// A link that could not be read. It holds no part of the link.
+class SkippedLink extends $pb.GeneratedMessage {
+  factory SkippedLink({
+    $core.int? number,
+    $core.String? reason,
+  }) {
+    final result = create();
+    if (number != null) result.number = number;
+    if (reason != null) result.reason = reason;
+    return result;
+  }
+
+  SkippedLink._();
+
+  factory SkippedLink.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromBuffer(data, registry);
+  factory SkippedLink.fromJson($core.String json, [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      create()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SkippedLink',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'hcore'), createEmptyInstance: create)
+    ..aI(1, _omitFieldNames ? '' : 'number')
+    ..aOS(2, _omitFieldNames ? '' : 'reason')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkippedLink clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SkippedLink copyWith(void Function(SkippedLink) updates) =>
+      super.copyWith((message) => updates(message as SkippedLink)) as SkippedLink;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  static SkippedLink create() => SkippedLink._();
+  @$core.override
+  SkippedLink createEmptyInstance() => create();
+  static $pb.PbList<SkippedLink> createRepeated() => $pb.PbList<SkippedLink>();
+  @$core.pragma('dart2js:noInline')
+  static SkippedLink getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SkippedLink>(create);
+  static SkippedLink? _defaultInstance;
+
+  /// its place among the configs of the content, from 1; comments and blank lines are not counted;
+  /// 0 when it is not known (an Xray outbound, a Clash relay group)
+  @$pb.TagNumber(1)
+  $core.int get number => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set number($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasNumber() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearNumber() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get reason => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set reason($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasReason() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearReason() => $_clearField(2);
 }
 
 class EncodifyEncodeRequest extends $pb.GeneratedMessage {
@@ -6200,12 +6272,18 @@ class RouteTestRequest extends $pb.GeneratedMessage {
     $core.int? port,
     $core.String? network,
     $core.String? process,
+    $core.String? address,
+    $core.String? configPath,
+    $core.String? hiddifySettingsJson,
   }) {
     final result = create();
     if (target != null) result.target = target;
     if (port != null) result.port = port;
     if (network != null) result.network = network;
     if (process != null) result.process = process;
+    if (address != null) result.address = address;
+    if (configPath != null) result.configPath = configPath;
+    if (hiddifySettingsJson != null) result.hiddifySettingsJson = hiddifySettingsJson;
     return result;
   }
 
@@ -6224,6 +6302,9 @@ class RouteTestRequest extends $pb.GeneratedMessage {
     ..aI(2, _omitFieldNames ? '' : 'port', fieldType: $pb.PbFieldType.OU3)
     ..aOS(3, _omitFieldNames ? '' : 'network')
     ..aOS(4, _omitFieldNames ? '' : 'process')
+    ..aOS(5, _omitFieldNames ? '' : 'address')
+    ..aOS(6, _omitFieldNames ? '' : 'configPath')
+    ..aOS(7, _omitFieldNames ? '' : 'hiddifySettingsJson')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6282,6 +6363,39 @@ class RouteTestRequest extends $pb.GeneratedMessage {
   $core.bool hasProcess() => $_has(3);
   @$pb.TagNumber(4)
   void clearProcess() => $_clearField(4);
+
+  /// the IP address the program connects to: with a domain target it is used instead of asking DNS,
+  /// with an empty target it is what is tested; none when empty
+  @$pb.TagNumber(5)
+  $core.String get address => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set address($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasAddress() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearAddress() => $_clearField(5);
+
+  /// while the core is not running, the route is tested on the config of this profile, as a start would
+  /// build it, with nothing opened and no DNS asked; without it, such a test fails
+  @$pb.TagNumber(6)
+  $core.String get configPath => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set configPath($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasConfigPath() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearConfigPath() => $_clearField(6);
+
+  /// with config_path: the settings to build it with, as ChangeHiddifySettings takes them; they are not
+  /// kept. The current ones when empty
+  @$pb.TagNumber(7)
+  $core.String get hiddifySettingsJson => $_getSZ(6);
+  @$pb.TagNumber(7)
+  set hiddifySettingsJson($core.String value) => $_setString(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasHiddifySettingsJson() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearHiddifySettingsJson() => $_clearField(7);
 }
 
 class RouteTestDnsRule extends $pb.GeneratedMessage {
@@ -6439,6 +6553,8 @@ class RouteTestResponse extends $pb.GeneratedMessage {
     $core.String? outbound,
     $core.Iterable<$core.String>? chain,
     $core.String? error,
+    $core.bool? offline,
+    $core.Iterable<$core.String>? missingRuleSets,
   }) {
     final result = create();
     if (domain != null) result.domain = domain;
@@ -6454,6 +6570,8 @@ class RouteTestResponse extends $pb.GeneratedMessage {
     if (outbound != null) result.outbound = outbound;
     if (chain != null) result.chain.addAll(chain);
     if (error != null) result.error = error;
+    if (offline != null) result.offline = offline;
+    if (missingRuleSets != null) result.missingRuleSets.addAll(missingRuleSets);
     return result;
   }
 
@@ -6481,6 +6599,8 @@ class RouteTestResponse extends $pb.GeneratedMessage {
     ..aOS(11, _omitFieldNames ? '' : 'outbound')
     ..pPS(12, _omitFieldNames ? '' : 'chain')
     ..aOS(13, _omitFieldNames ? '' : 'error')
+    ..aOB(14, _omitFieldNames ? '' : 'offline')
+    ..pPS(15, _omitFieldNames ? '' : 'missingRuleSets')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -6594,6 +6714,21 @@ class RouteTestResponse extends $pb.GeneratedMessage {
   $core.bool hasError() => $_has(12);
   @$pb.TagNumber(13)
   void clearError() => $_clearField(13);
+
+  /// tested on the config of config_path, with the core not running: DNS was not asked, so a domain with
+  /// no address given meets no rule by IP address
+  @$pb.TagNumber(14)
+  $core.bool get offline => $_getBF(13);
+  @$pb.TagNumber(14)
+  set offline($core.bool value) => $_setBool(13, value);
+  @$pb.TagNumber(14)
+  $core.bool hasOffline() => $_has(13);
+  @$pb.TagNumber(14)
+  void clearOffline() => $_clearField(14);
+
+  /// offline: the rule sets the route rules use that could not be downloaded; they matched nothing
+  @$pb.TagNumber(15)
+  $pb.PbList<$core.String> get missingRuleSets => $_getList(14);
 }
 
 /// A command for the running app, from the command line (HiddifyCli app <command> [args]).

@@ -194,6 +194,12 @@ void main() {
       expect(hiddenProtocols, contains('ikev2-server'));
     });
 
+    test('asks for the account of an OpenConnect server', () {
+      final node = schema.endpoints['openconnect']!;
+      expect(essentialsOf('openconnect', node, docs), ['server', 'username', 'password', 'auth_group', 'flavor']);
+      expect(hiddenProtocols, isNot(contains('openconnect')));
+    });
+
     test('offers the SSTP client, not the server', () {
       expect(schema.endpoints['sstp-client'], isNotNull);
       expect(hiddenProtocols, contains('sstp-server'));
@@ -211,6 +217,18 @@ void main() {
       'endpoints': [
         {'type': 'warp', 'tag': 'W', 'profile': {'detour': 'A'}},
       ],
+    });
+
+    test('an edit that clears the name leaves no reference to a proxy that is gone', () {
+      for (final cleared in [
+        {'type': 'vless', 'tag': ''},
+        {'type': 'vless'},
+      ]) {
+        final d = doc()..edit(ConfigItemKind.outbound, 0, {...cleared});
+        expect(d.items(ConfigItemKind.outbound)[0]['tag'], 'vless');
+        expect(d.items(ConfigItemKind.outbound)[1]['detour'], 'vless');
+        expect(d.encode(), isNot(contains('"A"')));
+      }
     });
 
     test('a rename takes every reference with it', () {

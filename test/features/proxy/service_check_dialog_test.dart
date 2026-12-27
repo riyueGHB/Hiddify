@@ -172,6 +172,28 @@ void main() {
     expect(find.text('POST http://149.154.167.50:443/api'), findsOneWidget);
   });
 
+  testWidgets('AWS tells which half works', (tester) async {
+    final t = await show(tester);
+    final strings = t.dialogs.serviceCheck;
+    final aws = ServiceCheckResult(
+      id: 'aws',
+      category: ServiceCategory.SERVICE_CATEGORY_IP_REPUTATION,
+      status: ServiceStatus.SERVICE_STATUS_PARTIAL,
+      detail: "aws.amazon.com opens, but the console's sign-in page does not",
+    );
+    reports.add(ServiceCheckReport(tag: 'proxy', done: true, results: [aws]));
+    await tester.pump();
+    expect(find.text(strings.details.awsSiteOnly), findsOneWidget);
+    expect(
+      serviceDetail(t, "the console's sign-in page opens, but aws.amazon.com does not"),
+      strings.details.awsConsoleOnly,
+    );
+
+    await tester.tap(find.text('Amazon Web Services (AWS)'));
+    await tester.pumpAndSettle();
+    expect(find.text(strings.about.aws), findsOneWidget);
+  });
+
   testWidgets("NotebookLM is listed by Google's new name and its old one", (tester) async {
     await show(tester);
     reports.add(
@@ -239,7 +261,7 @@ void main() {
           _result(
             'gemini',
             ServiceCategory.SERVICE_CATEGORY_AI,
-            ServiceStatus.SERVICE_STATUS_AVAILABLE,
+            ServiceStatus.SERVICE_STATUS_UNKNOWN,
             region: 'FR',
             detail: 'Google places the address in IR',
           ),
@@ -258,9 +280,9 @@ void main() {
     expect(find.text('62.210.91.10'), findsOneWidget);
     expect(find.text('Paris, Île-de-France, France · Scaleway SAS'), findsOneWidget);
     expect(find.text(a.kinds.datacenter), findsOneWidget);
-    // Google's own guess is a note, not the verdict
+    // Google takes the address for a country without Gemini: the verdict is unknown, and says why
     expect(find.text(t.dialogs.serviceCheck.details.googlePlaces(country: 'IR')), findsOneWidget);
-    expect(find.text(t.dialogs.serviceCheck.status.available), findsOneWidget);
+    expect(find.text(t.dialogs.serviceCheck.status.unknown), findsOneWidget);
 
     await tester.tap(find.text('62.210.91.10'));
     await tester.pumpAndSettle();

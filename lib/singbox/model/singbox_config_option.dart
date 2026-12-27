@@ -92,6 +92,10 @@ abstract class SingboxConfigOption with _$SingboxConfigOption {
     /// The countries keep top keeps proxies of (`keep-top-countries`); empty for any.
     @Default(<String>[]) List<String> keepTopCountries,
 
+    /// Whether keep top keeps only proxies whose server is in the country of their exit
+    /// (`keep-top-same-country`).
+    @Default(false) bool keepTopSameCountry,
+
     /// The protocols and transports of the proxies that run (`keep-top-protocols`,
     /// `keep-top-transports`); empty for any.
     @Default(<String>[]) List<String> keepTopProtocols,
@@ -447,6 +451,8 @@ abstract class SingboxTlsTricks with _$SingboxTlsTricks {
   @JsonSerializable(fieldRename: FieldRename.kebab)
   const factory SingboxTlsTricks({
     required bool enableFragment,
+    // "tlshello": only the ClientHello is fragmented; "1-3": the first to the third packet
+    @Default("tlshello") String fragmentPackets,
     @OptionalRangeJsonConverter() required OptionalRange fragmentSize,
     @OptionalRangeJsonConverter() required OptionalRange fragmentSleep,
     required bool mixedSniCase,

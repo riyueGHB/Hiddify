@@ -1,8 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiddify/core/localization/translations.dart';
+import 'package:hiddify/core/preferences/preferences_provider.dart';
+import 'package:hiddify/features/connection/model/connection_status.dart';
+import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/profile/data/profile_parser.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
@@ -12,11 +16,13 @@ import 'package:hiddify/features/proxy/keep_top/keep_top_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top_widgets.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
+import 'package:hiddify/features/proxy/widget/proxy_tile.dart';
 import 'package:hiddify/features/proxy/widget/upload_speed.dart';
 import 'package:hiddify/hiddifycore/generated/google/protobuf/timestamp.pb.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _override({Map<String, dynamic>? headers, UserOverride? userOverride}) =>
     jsonDecode(ProfileParser.profileOverride(populatedHeaders: headers, userOverride: userOverride))
@@ -55,6 +61,7 @@ class _Proxies extends ProxiesOverviewNotifier {
 
 void main() {
   filterDialogTests();
+  pickerLayoutTests();
 
   test('counts the proxies the core keeps top of', () {
     final config = jsonEncode({
@@ -130,6 +137,17 @@ void main() {
     );
     expect(_override(userOverride: const UserOverride(keepTop: 5)).containsKey('keep-top-countries'), isFalse);
     expect(_override(headers: {'keep-top-countries': 'DE'}).containsKey('keep-top-countries'), isFalse);
+  });
+
+  test("the core is told to keep the proxies with their exit in the server's country, never by a subscription", () {
+    const key = 'keep-top-same-country';
+    const chosen = UserOverride(keepTop: -1, keepTopSameCountry: true);
+    expect(_override(userOverride: chosen)[key], isTrue);
+    expect(_override(userOverride: const UserOverride(keepTop: 5)).containsKey(key), isFalse);
+    expect(_override(headers: {key: 'true'}).containsKey(key), isFalse);
+    expect(UserOverride.fromStr(chosen.toStr()), chosen);
+    final profile = _profile(userOverride: chosen);
+    expect((profile.keepsTop, profile.filters, profile.offersKeepTop(3)), (true, true, true));
   });
 
   test("the core gets the proxies the user keeps loaded, never a subscription's", () {
@@ -228,6 +246,51 @@ void main() {
     expect(countOfKinds(proxies, const [], const ['tcp', 'grpc']), 3);
     expect(countOfKinds(proxies, const ['vless'], const ['grpc']), 7, reason: 'none of them: all run');
     expect(countOfKinds(proxies, const ['Hysteria2', 'warp'], const []), 2);
+    // hiddify-app #3087: a chosen protocol with no transport of its own stays, whatever the transports
+    expect(countOfKinds(proxies, const ['vless', 'Hysteria2'], const ['xhttp']), 2);
+    expect(countOfKinds(proxies, const [], const ['xhttp']), 1);
+  });
+
+  test('the filter counts each kind beside what is ticked in the other sections', () {
+    ProfileProxy proxy(String type, [String? transport, String? security]) =>
+        (tag: '$type$transport$security', type: type, transport: transport, security: security);
+    final proxies = [
+      proxy('vless', 'grpc', 'reality'),
+      proxy('vless', 'grpc', 'tls'),
+      proxy('vless', 'tcp', 'reality'),
+      proxy('vmess', 'tcp', 'none'),
+      proxy('vmess', 'ws', 'none'),
+      proxy('shadowsocks'),
+    ];
+    KindCounts count({
+      Set<String> protocols = const {},
+      bool only = true,
+      Set<String> transports = const {},
+      bool reality = false,
+    }) => countKinds(proxies, protocols: protocols, only: only, transports: transports, reality: reality);
+
+    final none = count();
+    expect(none.kept, 6);
+    expect(none.protocols, {'vless': 3, 'vmess': 2, 'shadowsocks': 1});
+    expect(none.transports, {'grpc': 2, 'tcp': 2, 'ws': 1});
+    expect(none.reality, 2);
+
+    // the report: with gRPC ticked, VMess brings nothing, and Shadowsocks its own
+    final grpc = count(protocols: {'vless'}, transports: {'grpc'});
+    expect(grpc.kept, 2);
+    expect(grpc.protocols, {'vless': 2, 'shadowsocks': 1});
+    expect(grpc.transports, {'grpc': 2, 'tcp': 1});
+    expect(grpc.reality, 1);
+    expect(count(protocols: {'vless', 'vmess'}, transports: {'grpc'}).kept, 2);
+    expect(count(protocols: {'vless', 'shadowsocks'}, transports: {'grpc'}).kept, 3);
+    expect(count(protocols: {'vless', 'shadowsocks'}, reality: true).kept, 3);
+
+    expect(count(protocols: {'vless'}, only: false).kept, 3);
+    expect(count(protocols: {'vless'}, only: false).transports, {'tcp': 1, 'ws': 1});
+    expect(count(protocols: {'vless'}, only: false, transports: {'ws'}).kept, 1);
+    // none left: the core does not apply that rule, and they all run
+    expect(count(protocols: {'vmess'}, transports: {'grpc'}).kept, 6);
+    expect(count(protocols: {'vless'}, only: false, transports: {'grpc'}).kept, 3);
   });
 
   test('a proxy has the security the core names it by, and keep top counts by it', () {
@@ -516,6 +579,22 @@ void filterDialogTests() {
     expect(result?.dropDuplicates, isTrue);
   });
 
+  testWidgets('a ticked kind changes the counts beside the others, and the figure in the title', (tester) async {
+    String countOf(String kind) => tester
+        .widget<Text>(find.descendant(of: find.widgetWithText(FilterChip, kind), matching: find.byType(Text)).last)
+        .data!;
+    int running() => tester.widget<KeepTopCountPill>(find.byType(KeepTopCountPill)).running;
+    await answer(tester, const UserOverride(keepTop: -1), () async {
+      final all = (running(), countOf('VLESS'));
+      expect(countOf('VLESS'), isNot('0'));
+      await tap(tester, 'VLESS');
+      expect(running(), int.parse(all.$2));
+      expect(running(), lessThan(all.$1));
+      await tap(tester, 'REALITY');
+      expect(countOf('REALITY'), '${running()}');
+    });
+  });
+
   testWidgets("what was not touched stays: the subscription's count is not made the user's", (tester) async {
     const start = UserOverride(keepProtocols: ['VLESS'], dropCountries: ['US'], dropNames: ['test']);
     expect(await answer(tester, start, () async {}, header: '3'), start);
@@ -555,6 +634,15 @@ void filterDialogTests() {
     expect(result?.keepTopCountries, ['TR']);
   });
 
+  testWidgets("the server's country is asked of the exit, and Clear takes it away", (tester) async {
+    const chip = "Exit in the server's country";
+    final result = await answer(tester, null, () => tap(tester, chip));
+    expect(result, const UserOverride(keepTopSameCountry: true));
+    const start = UserOverride(keepTop: 3, keepTopSameCountry: true);
+    expect(await answer(tester, start, () => tap(tester, chip)), const UserOverride(keepTop: 3));
+    expect(await answer(tester, start, () => tap(tester, 'Clear')), const UserOverride(keepTop: 3));
+  });
+
   testWidgets('names, and how the fastest are picked, are under "More options"', (tester) async {
     final result = await answer(tester, const UserOverride(keepTop: 3), () async {
       expect(find.text('Quick test'), findsNothing);
@@ -578,4 +666,160 @@ void filterDialogTests() {
       await tap(tester, 'Cancel');
     }), isNull);
   });
+}
+
+class _Offline extends ConnectionNotifier {
+  @override
+  Stream<ConnectionStatus> build() => Stream.value(const Disconnected());
+}
+
+/// The picker's list on a phone: the filters and the notes over it once left it less than a row.
+void pickerLayoutTests() {
+  setUpAll(() async {
+    // the app's own font: the test font's square letters are far wider
+    await (FontLoader('Hiddify')..addFont(rootBundle.load('assets/fonts/Hiddify-Regular.ttf'))).load();
+    await AppLocale.fa.build();
+  });
+
+  final proxies = [
+    for (var i = 0; i < 60; i++)
+      (tag: 'proxy $i', type: i.isEven ? 'vless' : 'hysteria2', transport: i.isEven ? 'ws' : null, security: null),
+  ];
+
+  Future<void> open(
+    WidgetTester tester,
+    Size size, {
+    double keyboard = 0,
+    AppLocale locale = AppLocale.en,
+    double textScale = 1,
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          translationsProvider.overrideWith((ref) => locale.buildSync()),
+          activeProfileProvider.overrideWith(() => _Profile(_profile())),
+          proxiesOverviewNotifierProvider.overrideWith(_Proxies.new),
+          connectionNotifierProvider.overrideWith(_Offline.new),
+          sharedPreferencesProvider.overrideWith((ref) => preferences),
+        ],
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+            child: Directionality(
+              textDirection: locale == AppLocale.fa ? TextDirection.rtl : TextDirection.ltr,
+              child: child!,
+            ),
+          ),
+          theme: ThemeData(fontFamily: 'Hiddify'),
+          home: KeepTagsDialog(
+            profile: _profile(userOverride: const UserOverride(keepTags: ['proxy 0'])),
+            proxies: proxies,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  /// The rows wholly in sight: between the search field and the bottom button.
+  int rowsInSight(WidgetTester tester) {
+    final top = tester.getRect(find.byType(TextField)).bottom;
+    final bottom = tester.getRect(find.text('Use these 1')).top;
+    return find
+        .byType(ProxyTile)
+        .evaluate()
+        .map((e) => tester.getRect(find.byWidget(e.widget)))
+        .where((row) => row.top >= top && row.bottom <= bottom)
+        .length;
+  }
+
+  testWidgets('the picker shows several proxies on a phone, and more once scrolled', (tester) async {
+    await open(tester, const Size(360, 690));
+    expect(rowsInSight(tester), greaterThanOrEqualTo(3));
+    expect(find.text('All of them are in the list above'), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(rowsInSight(tester), greaterThanOrEqualTo(5));
+  });
+
+  testWidgets('a mouse wheel over the rows scrolls the list', (tester) async {
+    await open(tester, const Size(412, 915));
+    final row = tester.getTopLeft(find.text('proxy 1'));
+    await tester.sendEventToBinding(
+      PointerScrollEvent(position: tester.getCenter(find.text('proxy 3')), scrollDelta: const Offset(0, 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('proxy 1')).dy, row.dy - 100);
+  });
+
+  testWidgets('turning the phone keeps the place in the list', (tester) async {
+    await open(tester, const Size(412, 915));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    double pixels() => tester
+        .state<ScrollableState>(
+          find.descendant(of: find.byType(CustomScrollView), matching: find.byType(Scrollable)).first,
+        )
+        .position
+        .pixels;
+    final before = pixels();
+    expect(before, greaterThan(300));
+    tester.view.physicalSize = const Size(915, 412);
+    await tester.pumpAndSettle();
+    expect(pixels(), before);
+  });
+
+  testWidgets('the chosen proxies the filters hide are still at the bottom', (tester) async {
+    await open(tester, const Size(360, 690));
+    await tester.tap(find.text('Chosen · 1'));
+    await tester.enterText(find.byType(TextField), 'proxy 5');
+    await tester.pumpAndSettle();
+    expect(find.text('Not shown:'), findsOneWidget);
+  });
+
+  testWidgets('a search has room for its results over the keyboard', (tester) async {
+    await open(tester, const Size(360, 690));
+    await tester.showKeyboard(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue, reason: 'the field keeps its focus as the title goes');
+    tester.testTextInput.enterText('proxy 59');
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(find.text('proxy 59').hitTestable(), findsWidgets);
+  });
+
+  testWidgets('a filter menu stays open while its ticks shorten the list', (tester) async {
+    await open(tester, const Size(360, 690));
+    await tester.enterText(find.byType(TextField), 'proxy 5');
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -30));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Protocol'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(CheckboxMenuButton, 'VLESS'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(CheckboxMenuButton, 'Hysteria2'), findsOneWidget);
+  });
+
+  for (final (name, size, keyboard, locale, scale) in [
+    ('a phone on its side', const Size(690, 360), 0.0, AppLocale.en, 1.0),
+    ('a phone on its side with the keyboard', const Size(690, 360), 200.0, AppLocale.en, 1.0),
+    ('Persian', const Size(360, 690), 0.0, AppLocale.fa, 1.0),
+    ('big text', const Size(412, 915), 0.0, AppLocale.en, 1.3),
+    ('a desktop', const Size(1280, 800), 0.0, AppLocale.en, 1.0),
+  ]) {
+    // an overflow fails the test by itself
+    testWidgets('the picker fits $name', (tester) async {
+      await open(tester, size, keyboard: keyboard, locale: locale, textScale: scale);
+      expect(find.byType(CustomScrollView), findsOneWidget);
+    });
+  }
 }
