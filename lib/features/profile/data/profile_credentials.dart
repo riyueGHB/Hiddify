@@ -114,16 +114,31 @@ abstract final class ProfileCredentials {
         (tls is Map && (given(tls['client_certificate']) || given(tls['client_certificate_path'])));
   }
 
+  /// The blank and comment lines [content] starts with, such as `#profile-title: …` of a subscription,
+  /// which the core skips, and the rest of it.
+  static (String, String) _splitLeadingComments(String content) {
+    var start = 0;
+    while (start < content.length) {
+      final newline = content.indexOf('\n', start);
+      final end = newline < 0 ? content.length : newline + 1;
+      final line = content.substring(start, end).trim();
+      if (line.isNotEmpty && !line.startsWith('#') && !line.startsWith('//')) break;
+      start = end;
+    }
+    return (content.substring(0, start), content.substring(start));
+  }
+
   /// The OpenVPN, SSTP and OpenConnect client endpoints of a sing-box config [content] the user adds, which
   /// sign in with a user name and password and carry none, with the JSON they are in (a whole
-  /// config, or one endpoint alone); null when there is none. An OpenVPN endpoint with a static
+  /// config, or one endpoint alone, after any comment lines); null when there is none. An OpenVPN endpoint with a static
   /// key, an SSTP one that signs in with a certificate (EAP-TLS), and an OpenConnect one with a cookie or a
   /// client certificate, need none.
   static (Object, List<Map<String, dynamic>>)? _vpnClientsWithoutCredentials(String content) {
-    if (!content.trimLeft().startsWith('{')) return null;
+    final json = _splitLeadingComments(content).$2.trim();
+    if (!json.startsWith('{')) return null;
     final Object? config;
     try {
-      config = jsonDecode(content);
+      config = jsonDecode(json);
     } on FormatException {
       return null;
     }
@@ -152,6 +167,9 @@ abstract final class ProfileCredentials {
   /// them (`auth-user-pass`), so they are asked for when it is added, as for an `.ovpn` file.
   static bool vpnJsonNeedsCredentials(String content) => _vpnClientsWithoutCredentials(content) != null;
 
+  /// How many endpoints [vpnJsonNeedsCredentials] finds.
+  static int vpnJsonCountWithoutCredentials(String content) => _vpnClientsWithoutCredentials(content)?.$2.length ?? 0;
+
   /// The first endpoint [vpnJsonNeedsCredentials] finds, to name it to the user: its server and
   /// its type.
   static ({String server, String type}) vpnJsonServer(String content) {
@@ -163,8 +181,8 @@ abstract final class ProfileCredentials {
     return (server: '$server', type: endpoint['type'] as String);
   }
 
-  /// [content] with [credentials] in every endpoint [vpnJsonNeedsCredentials] finds; as it is when
-  /// there is none.
+  /// [content] with [credentials] in every endpoint [vpnJsonNeedsCredentials] finds, the comment lines
+  /// it starts with kept, as the profile's name and usage are read from them; as it is when there is none.
   static String vpnJsonWithCredentials(String content, Credentials credentials) {
     final found = _vpnClientsWithoutCredentials(content);
     if (found == null) return content;
@@ -172,7 +190,7 @@ abstract final class ProfileCredentials {
       endpoint['username'] = credentials.username;
       endpoint['password'] = credentials.password;
     }
-    return const JsonEncoder.withIndent('  ').convert(found.$1);
+    return _splitLeadingComments(content).$1 + const JsonEncoder.withIndent('  ').convert(found.$1);
   }
 
   /// Whether the stored profile [json] has an OpenVPN endpoint.
@@ -246,6 +264,31 @@ abstract final class ProfileCredentials {
     return const JsonEncoder.withIndent('  ').convert(config);
   }
 
+  /// The server an endpoint connects to, to compare.
+  static String _server(Map<String, dynamic> e) =>
+      jsonEncode([e['server'], e['server_port'], e['servers'], e['network']]);
+
+  /// Whether [a] and [b] connect to a server in common: an OpenVPN profile may list several addresses of one,
+  /// and one of them changes now and then.
+  static bool _sharesServer(Map<String, dynamic> a, Map<String, dynamic> b) {
+    Set<String> hosts(Object? servers) => {
+      if (servers is List)
+        for (final server in servers)
+          if (server is Map && server['server'] is String) (server['server'] as String).toLowerCase(),
+    };
+    return _server(a) == _server(b) || hosts(a['servers']).intersection(hosts(b['servers'])).isNotEmpty;
+  }
+
+  /// The server certificates [endpoint] pins. The core stores a list of one as the value alone.
+  static List<Object?> _pinsOf(Map<String, dynamic> endpoint) {
+    final tls = endpoint['tls'];
+    return switch (tls is Map ? tls[_pinKey(endpoint)] : null) {
+      final String one when one.isNotEmpty => [one],
+      final List<dynamic> many => many,
+      _ => const [],
+    };
+  }
+
   /// The endpoint of [olds], a profile before its update, that [endpoint] of the updated one was.
   /// A subscription numbers its links by position in their tags ("name § 3"), so a link added or
   /// removed before one gives it another tag, or the tag another server had: the one that connects
@@ -257,7 +300,7 @@ abstract final class ProfileCredentials {
     List<Map<String, dynamic>> news,
     Map<String, dynamic> endpoint,
   ) {
-    String server(Map<String, dynamic> e) => jsonEncode([e['server'], e['server_port'], e['servers'], e['network']]);
+    const server = _server;
     final sameTag = olds.where((e) => e['tag'] == endpoint['tag']).firstOrNull;
     final sameServer = olds.where((e) => server(e) == server(endpoint)).toList();
     if (sameTag != null && sameServer.contains(sameTag)) return sameTag;
@@ -282,6 +325,9 @@ abstract final class ProfileCredentials {
     return sha256.convert(utf8.encode(text)).toString();
   }
 
+  /// In place of the digest of a certificate authority: there was none when the user gave the trust.
+  static const _noCa = '';
+
   /// The certificate authorities that trusting a server certificate in the OpenVPN endpoint [tag]
   /// of the stored profile [json] puts aside ([ovpnJsonTrusting]), as digests by endpoint tag: an
   /// update keeps the user's trust while the server still sends the same one (see [carryOvpnEdits]).
@@ -290,7 +336,12 @@ abstract final class ProfileCredentials {
     if (endpoints == null) return const {};
     return {
       for (final endpoint in _tagged(endpoints.$2, tag))
-        if ((endpoint['tag'], _caDigest(endpoint)) case (final String tag, final String digest)) tag: digest,
+        // with a certificate trusted before, the authority was put aside then, and is kept already
+        if ((endpoint['tag'], _caDigest(endpoint) ?? (_pinsOf(endpoint).isEmpty ? _noCa : null)) case (
+          final String tag,
+          final String digest,
+        ))
+          tag: digest,
     };
   }
 
@@ -328,14 +379,14 @@ abstract final class ProfileCredentials {
         changed = true;
       }
       final oldTls = old['tls'];
-      // the core stores a list of one as the value alone, so one pinned fingerprint is a string
-      final stored = oldTls is Map ? oldTls[_pinKey(old)] : null;
-      final pinned = switch (stored) {
-        final String one when one.isNotEmpty => <Object?>[one],
-        final List<dynamic> many => many,
-        _ => const <Object?>[],
-      };
-      final trustedByUser = oldTls is Map && oldTls[_caKey(old)] == null && pinned.isNotEmpty;
+      final pinned = _pinsOf(old);
+      // the certificate is of that server: another one, or another protocol, shows its own
+      final trustedByUser =
+          oldTls is Map &&
+          oldTls[_caKey(old)] == null &&
+          pinned.isNotEmpty &&
+          old['type'] == endpoint['type'] &&
+          _sharesServer(old, endpoint);
       // a link with nothing to say about TLS has none at all
       final tls = endpoint['tls'] ?? <String, dynamic>{};
       if (trustedByUser && tls is Map<String, dynamic> && tls[_pinKey(endpoint)] == null) {
@@ -348,7 +399,7 @@ abstract final class ProfileCredentials {
         tls.remove('${_caKey(endpoint)}_path');
         tls[_pinKey(endpoint)] = List<Object?>.of(pinned);
         endpoint['tls'] = tls;
-        if ((endpoint['tag'], replaced ?? now) case (final String tag, final String digest)) kept[tag] = digest;
+        if (endpoint['tag'] case final String tag) kept[tag] = replaced ?? now ?? _noCa;
         changed = true;
       }
     }

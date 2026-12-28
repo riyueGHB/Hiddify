@@ -146,9 +146,11 @@ applied then too; when it changes the TUN the core refuses the hot reload and is
   `kill-switch`, `kill-switch-allow-lan` and
   `kill-switch-apple-push` (`VPNManager.swift`). Renaming such a key breaks the
   native side.
-- Export is `SingboxConfigOption.toJson()` of the user's own options (`ownSingboxConfigOptions`, before
-  the kill switch changes any); import walks the `preferences` map. A key in one and not the other
-  does not round-trip.
+- An options file is `SingboxConfigOption.toJson()` of the user's own options (`ownSingboxConfigOptions`,
+  before the kill switch changes any), plus every key of the `preferences` map the core has no field for
+  (`service-mode`, `github-proxy`, …). Import walks the `preferences` map, then takes the routing rules
+  (`RulesNotifier.importOptions`). A core option missing from `preferences` does not come back: the kill
+  switch's on purpose. Profiles, the app lists and the general settings (`Preferences`) are not in the file.
 - Per-app proxy on Android does not go through the core: `VPNService` reads its preference lists.
 - An exported value is what the core gets, not always what is stored: a list kept as JSON text
   (`mapFrom: decodeStringList, mapTo: jsonEncode`) is a list there, `block-quic` a boolean.
@@ -157,7 +159,8 @@ applied then too; when it changes the TUN the core refuses the hot reload and is
 - In the desktop VPN modes the privileged service opens the LAN sharing port, and only with a proxy secret
   set (hiddify-core `adminbg.SharedPort`): without one `LanSharingPreferenceWidget` says so. The ports with no
   password (tproxy, redirect, direct) never reach the network there. On Windows the service keeps an inbound
-  firewall rule, "Hiddify LAN sharing", for that TCP port while it shares.
+  firewall rule, "Hiddify LAN sharing", for that TCP port while it shares. On Linux the kill switch's firewall
+  stops the answers to the devices unless it allows the local network; the tile says so.
 - The LAN sharing guard (allowed devices, trusted Wi-Fi networks) is checked by the core for each
   connection on the shared ports: a change of network needs no reconnect. The Wi-Fi network is
   known on Windows and Linux only, so the setting shows there only ([desktop control](desktop-control.md)).

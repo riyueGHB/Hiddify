@@ -53,7 +53,9 @@ hiddify-sing-box.
   of at least 512 KB through the fastest servers by ping, one at a time) and pick the server whose
   transfers took least; the "Check servers with a real transfer" switch only drops servers that
   fail it, and its sizes, when larger, are the ones the goal uses.
-- **URL test:** `ActiveProxyNotifier.urlTest` (once a second at most) → `UrlTest(tag)`.
+- **URL test:** `ActiveProxyNotifier.urlTest` (once a second at most) → `UrlTest(tag)`. The core answers
+  before the tests end: the proxies page's test button turns until each proxy's `url_test_time` has
+  changed, or no new result came for 30 seconds. It shows only while there is a list.
 - **Speed test:** upload and download with an empty tag; the core picks the server. Of a group,
   the core measures as many proxies at once as `SpeedTestRequest.parallel` says and connects to two
   more meanwhile. It is `ConfigOptions.speedTestParallel` (`speed-test-parallel`, 1 by default,
@@ -107,7 +109,9 @@ touched changed (a count from the subscription's header is not made the user's o
   saved (`restore`); saves run one after the other. Its title, search and buttons stay in place, and
   its filters and notes scroll with the list, so a phone has room for the rows. On a narrow screen the
   "not connected" note is one short line, and the tray of chosen proxies shows only while the filters
-  hide some of them.
+  hide some of them. For a profile that is not the active one the note says so, and its button makes it
+  the active one and connects (`ConnectionNotifier.connectWith`): the core runs only the active
+  profile's proxies, so no connection of another one brings these a ping.
 - Highest ping: `keepTopMaxPing`, sent as `keep-top-max-ping` (ms); the core sets sing-box
   `keep_top.max_delay`. A slower proxy rests like one that does not answer, and another takes its
   place. The limits offered are five steps around the ping of the proxy in use (`pingLimits`), fixed

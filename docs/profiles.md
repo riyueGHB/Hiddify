@@ -154,20 +154,23 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
   because the core does not parse two profiles at once. A profile that has failed for 3 days is
   skipped until it is updated by hand ("update all" ignores that). The days run from its first failure
   to its last one (`failuresAfter`), and a run in which no profile was updated counts for nothing: the
-  device was offline, or its network blocks them all. A failure the subscription's own server answered with (an HTTP
-  status over https, such as 404 for a deleted one: `serverAnswered`) counts in every run. The summary of "update all" offers the profiles
+  device was offline, or its network blocks them all. A subscription whose own server says that it is gone
+  (404 or 410 over https: `saysGone`) counts in every run. The summary of "update all" offers the profiles
   that failed that long for deleting, none checked, and asks before it deletes.
 - **In the list:** each remote profile in the profiles list (`ProfileTile`, not the home card) shows
   how long ago it last updated, short beside its name (`ProfileUpdatedAgo`: an icon and `2m`, `3h`,
   `5d`; the whole sentence of `profileUpdatedAgo` on hover), so one that keeps failing stands out.
 - **Editing the config:** the details page saves with `offlineUpdate`, which validates the new
   text the same way.
-- **OpenVPN, SSTP and OpenConnect credentials when added:** a config added as content is asked for a user name and
-  password before it is parsed (`AddProfileNotifier._withOvpnCredentials`) when it does not carry them:
+- **OpenVPN, SSTP and OpenConnect credentials when added:** a config added as content, or from a subscription link,
+  is asked for a user name and password before it is parsed (`AddProfileNotifier._withOvpnCredentials`; for a link, the
+  `completeContent` of `upsertRemote`, called on the downloaded content of a new profile only, never on an update) when it does not carry them:
   an `.ovpn` with a bare `auth-user-pass` (`ProfileCredentials.ovpnNeedsCredentials`), or a sing-box
   JSON, whole or one endpoint alone, with an `openvpn-client`, `sstp-client` or `openconnect` endpoint and no
   `username` (`ProfileCredentials.vpnJsonNeedsCredentials`; an OpenVPN `static_key` endpoint, an
-  SSTP one with `eap_tls`, and an OpenConnect one with a `cookie`, `form_entries` or a client certificate are not asked for). They are written into the profile. Cancelling adds it
+  SSTP one with `eap_tls`, and an OpenConnect one with a `cookie`, `form_entries` or a client certificate are not asked for). Comment lines before the JSON
+  (`#profile-title: …`) are skipped and kept. The answer is written into the profile. A subscription with several such
+  JSON endpoints is not asked for, as they may not share an account. Cancelling adds the profile
   without them, and `OvpnPrompt` asks when the server refuses the connection.
 - **OpenVPN, SSTP and OpenConnect answers:** what the user gave an endpoint (`OvpnPrompt`: credentials, or trust in a
   server certificate the profile does not trust) is carried into each update where the server sends none

@@ -154,6 +154,32 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
     }
   }
 
+  /// Makes the profile [id] the active one and connects with it. A running connection follows the
+  /// change by itself (see [build]); a stopped one is started only once [activeProfileProvider] tells of
+  /// the change, as the connect reads the profile there and would start the one before.
+  Future<void> connectWith(String id) async {
+    final profiles = await ref.read(profileRepositoryProvider.future);
+    final before = ref.read(activeProfileProvider).value?.id;
+    final failure = (await profiles.setAsActive(id).run()).getLeft().toNullable();
+    if (failure != null) {
+      loggy.warning("could not make [$id] the active profile", failure);
+      return ref
+          .read(dialogNotifierProvider.notifier)
+          .showCustomAlertFromErr(failure.present(ref.read(translationsProvider).requireValue));
+    }
+    final switched = Completer<bool>();
+    final watch = ref.listen(activeProfileProvider, (_, next) {
+      if (switched.isCompleted || !next.hasValue) return;
+      final active = next.value?.id;
+      // a third one: the user went on to another profile meanwhile, or deleted this one
+      if (active == id || active != before) switched.complete(active == id);
+    }, fireImmediately: true);
+    final isActive = await switched.future;
+    watch.close();
+    if (!isActive) return;
+    if (state case AsyncError() || AsyncData(value: Disconnected())) await toggleConnection();
+  }
+
   /// Restores the tunnel on desktop start when the user had it running before quitting,
   /// so a session started manually survives a reboot or an autostart login.
   Future<void> restoreConnectionOnStartup() async {
@@ -250,9 +276,19 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
         return _disconnect();
       }
       loggy.info("active profile changed, reconnecting");
+      final epoch = _connectEpoch;
       await ref.read(Preferences.startedByUser.notifier).update(true);
+      if (epoch != _connectEpoch) {
+        // the user disconnected meanwhile, which that has just overwritten
+        return ref.read(Preferences.startedByUser.notifier).update(false);
+      }
       final disableMemoryLimit = ref.read(Preferences.disableMemoryLimit);
       await _connectionRepo.reconnect(profile, disableMemoryLimit, restart: restart).mapLeft((err) async {
+        // the user disconnected meanwhile: that this did not connect is what they asked for
+        if (epoch != _connectEpoch) {
+          loggy.info("reconnect superseded, ignoring its failure", err);
+          return;
+        }
         loggy.warning("error reconnecting", err);
         state = AsyncError(err, StackTrace.current);
         await ref
@@ -263,14 +299,19 @@ class ConnectionNotifier extends _$ConnectionNotifier with AppLogger {
   }
 
   Future<void> abortConnection() async {
+    // a reconnect that failed may have left the connection before it running
+    if (state.hasError) return _disconnect();
     if (state case AsyncData(:final value)) {
       switch (value) {
         case Connected() || Waiting() || NoAvailableProxies() || Connecting() || HotReloading():
           loggy.debug("aborting connection");
-          await _disconnect();
+          return _disconnect();
         default:
       }
     }
+    // Not connected, but maybe since the core failed: the kill switch's firewall stayed then, and with the app
+    // or the profile gone nothing would tell the user why the computer is offline.
+    await _connectionRepo.releaseKillSwitch();
   }
 
   final _singleStart = SingleCall();
