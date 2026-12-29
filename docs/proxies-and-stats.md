@@ -36,6 +36,16 @@ hiddify-sing-box.
 
   `OutboundInfoFlag.flagCountries` chooses the countries and `proxyCountryFlag` draws them, on the
   proxies page, the home card and the proxy dialog.
+- The filled row is the user's pick. When that is an automatic mode, a thin border marks the proxies the
+  traffic goes through now (`proxiesInUse`, `ProxyTile.inUse`): the core names them for each group in
+  `OutboundGroup.in_use`, one for `lowest`, up to three for `balance` as it spreads, and none for a strategy
+  that chooses among all of them for each connection. `selected` is not enough: of a mode that spreads,
+  it is only the fastest one. A tap on a marked row picks that proxy, which then stays.
+- A speedometer (`TransferCheckBadge`) marks the proxies the core's automatic transfer check went through,
+  green when they passed and red when not; its tooltip and the proxy dialog say how long the transfer took and
+  when (`OutboundInfo.transfer_check`). Only the fastest few proxies and the one in use are checked, after each
+  round of URL tests, so the others have no mark. When none passed, the core takes the test site for down and
+  marks none.
 
 ## Actions
 
@@ -64,7 +74,9 @@ hiddify-sing-box.
   proxy's two tests in turn: each row's `OutboundInfo` says `upload_queued` / `download_queued` while its test waits (an hourglass,
   `SpeedTestQueuedIcon` in `upload_speed.dart`) and `upload_testing` / `download_testing` once it is
   connected to or measured (a spinner). A queued test counts as busy: a tap does not ask for it
-  again, and the keep-tags dialog waits for it to end.
+  again, and the keep-tags dialog waits for it to end. Once some proxies have a result in the
+  direction chosen, `SpeedTestDialog` offers to test only the others (`SpeedTestTarget.untested`,
+  `withoutSpeed`): with a limit of 20, the next 20 fastest. Clearing the results starts over.
 - **Keep top:** `KeepTopNotifier.choose` shows `KeepTopDialog` (see Filter) and saves the choice in the
   profile's `UserOverride`; `ProfileParser.profileOverride` sends it as `keep-top`,
   `keep-top-quick` (on unless turned off), `keep-top-first-found` (off unless turned on: the pick
@@ -121,6 +133,8 @@ touched changed (a count from the subscription's header is not made the user's o
   read, and move to the keep top ones when the user changes them.
 - A proxy the filters leave out but a kept one connects through (its detour) still runs, only for that: the
   core puts it in no group (`config.HelperProxies`), so neither the list nor the automatic modes have it.
+- A row that is only a message of the panel (traffic or days left, on port 1 or 0.0.0.0) is in the list, but in no
+  automatic group. With one real server beside it there is no automatic group either, as in a profile of one server.
 - Region and highest ping rest only the proxies the core can start when needed. Psiphon, Tor and the DNS
   tunnels run all the time and stay in the automatic modes whatever their region.
 - Exit in the server's country: `keepTopSameCountry`, sent as `keep-top-same-country`; the core sets sing-box

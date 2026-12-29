@@ -189,6 +189,11 @@
         "hint": "Ketuk: kecepatan unggah · Tahan: kecepatan unduh",
         "hintBoth": "Ketuk: kedua kecepatan · Tahan: kecepatan unduh"
       },
+      "speedCheck": {
+        "title": "Pemeriksaan kecepatan otomatis",
+        "passed": "Lulus dalam ${seconds} dtk",
+        "failed": "Gagal"
+      },
       "speedTest": {
         "title": "Tes kecepatan",
         "what": "Yang dites",
@@ -213,6 +218,7 @@
         "which": "Proksi mana",
         "shown": "Ditampilkan ($n)",
         "chosen": "Dipilih ($n)",
+        "untested": "Belum diuji ($n)",
         "parallel": "Proksi sekaligus",
         "parallelNote": "Menguji beberapa sekaligus lebih cepat, tetapi semuanya berbagi internet Anda, sehingga kecepatan masing-masing tampak lebih rendah. Satu per satu paling akurat."
       },
@@ -290,6 +296,7 @@
         "clipboardTip": "Tautan, konfigurasi, atau gambar kode QR · $shortcut",
         "fileTip": "File profil atau gambar kode QR",
         "screenTip": "Pilih kode QR di layar",
+        "clipboardNoText": "Salin dulu tautan atau konfigurasi",
         "clipboardEmpty": "Salin dulu tautan, konfigurasi, atau gambar kode QR",
         "fileEmpty": "Tidak ada profil atau kode QR di file ini"
       },
@@ -1559,6 +1566,10 @@
       "missingPrivilegeMsg": "Mode VPN tidak dapat dimulai. Mulai ulang aplikasi sebagai administrator atau ubah mode layanan.",
       "tunAddressInUse": "VPN lain sedang aktif",
       "tunAddressInUseMsg": "Mode VPN tidak dapat dimulai. Matikan VPN lain atau ubah mode layanan.",
+      "portUnavailable": "Port ${port} tidak tersedia",
+      "portUnavailableMsg": "Sistem atau aplikasi lain sedang menggunakannya. Pilih port lain di pengaturan.",
+      "portUnavailableOffer": "Sistem atau aplikasi lain sedang menggunakannya. Hiddify dapat menggunakan port ${newPort} sebagai gantinya. Aplikasi dan perangkat yang Anda atur dengan port ${port} memerlukan port yang baru.",
+      "usePort": "Gunakan port ${port}",
       "invalidConfigOptions": "Opsi konfigurasi tidak valid",
       "invalidConfig": "Konfigurasi tidak valid",
       "missingConfig": "Konfigurasi profil ini tidak ditemukan. Perbarui profil, atau tambahkan lagi."

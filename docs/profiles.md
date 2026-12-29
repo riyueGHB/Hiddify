@@ -17,8 +17,8 @@ connected.
 | `lib/features/profile/data/profile_path_resolver.dart` | `configs/<id>.json` and the temporary `configs/<id>.tmp.json` |
 | `lib/features/profile/data/subscription_identity.dart` | the User-Agent and `x-hwid` sent with a download |
 | `lib/features/profile/model/profile_entity.dart` | `ProfileEntity` (`remote`, `local`), `UserOverride`, `SubscriptionInfo` |
-| `lib/utils/link_parsers.dart` | `LinkParser`: which text is a subscription link |
-| `lib/features/profile/add/profile_files.dart` | `addProfileFiles`: several picked or opened files, one after another |
+| `lib/utils/link_parsers.dart` | `LinkParser`: which text is a subscription link, or a list of them (`list`) |
+| `lib/features/profile/add/profile_files.dart` | `addProfileFiles`: several picked or opened files, one after another; `addEach`: the loop, for a list of links too |
 | `lib/features/profile/add/opened_files.dart`, `opened_file_reader.dart` | files the system opens with the app (channel `com.hiddify.app/opened_files`) |
 | `android/.../OpenFileActivity.kt` | Android: takes a file opened with the app (`ACTION_VIEW`, `content://`) |
 | `windows/runner/opened_files.cpp` | Windows: a file path given to `Hiddify.exe`, handed to the running copy |
@@ -31,6 +31,27 @@ from another device on the local network (below). The manual form calls `addManu
 is optional (`AddProfileManual`): left empty, the name comes from the subscription as for a pasted
 link (`ProfileParser.parse`: `profile-title`, `content-disposition`, the link's `#fragment`, the last
 part of its path, else "Remote Profile").
+
+### Several links in one text
+
+A text that is a list of subscription links and nothing else (http(s) links and import deep links,
+`LinkParser.list`), however they are spaced or indented, adds a remote profile for each, updated by itself
+(`AddProfileNotifier._addLinks`). `_addText` tells it for every way in (clipboard, QR code, file, another device), after an encodify
+text is decoded.
+
+- A link is added once, also when only its name (`#fragment`) differs. A name may have spaces.
+- The first link that is added becomes the active profile; the others do not (`upsertRemote` without `activate`).
+- A link that is a profile already is updated, with no question: not one dialog for each.
+- One that fails does not stop the others: a toast tells how many were added, and the place in the list and the host
+  of the failed ones. When all fail, the first failure is shown.
+- More than `AddProfileNotifier.maxLinks` (20) add nothing, and an error says so: the text may be a stranger's.
+- A link opened from outside is always one link (its spaces come escaped), the one whose host was confirmed.
+
+A text with anything else in it (a server's link, a config, a `#profile-title` line, an HTTP proxy
+that `HttpProxyLink.mayBeProxy` tells) is one local profile: `ProfileParser.expandLinks` puts the content of each
+subscription link line in its place. It keeps the servers, not the links, so it is not updated; a link that can not be
+downloaded is left out. A pasted text with no sign of a link or a config is told to be plain text
+(`ReceivedKind.text`).
 
 ### From another device on the local network
 
@@ -49,12 +70,15 @@ computer types the address it shows (`parseTvImportCode` takes it without `http:
 not send. Any browser on the network can also open the address and send through the page.
 
 1. `_unwrapEncoded`: a text that is not a link is tried with the core's `EncodifyDecode`; a locked
-   one asks for its password.
+   one asks for its password. A config the share dialog encrypted ("Lock: All") is shared without `henc://`: the
+   core puts it back when the text opens with the app key, here and in `Parse`, so the same text also works as
+   the body of a subscription link.
 2. A link encrypted with the app key (`isEncryptedLink`, then the core's `ConfigInspect`) →
    `upsertRemote`.
-3. A subscription link (`LinkParser.parse`: http(s), or `hiddify://`, `clash://`, `sing-box://`, …
+3. Several subscription links and nothing else → step 4 for each (above).
+4. A subscription link (`LinkParser.parse`: http(s), or `hiddify://`, `clash://`, `sing-box://`, …
    with `?url=`) → `upsertRemote`, with the name from the link's fragment.
-4. Anything else is content → `addLocal`.
+5. Anything else is content → `addLocal`.
 
 `ProfileRepositoryImpl.upsertRemote`:
 
@@ -75,7 +99,8 @@ not send. Any browser on the network can also open the address and send through 
    settings. Lines that are themselves subscription links are fetched too.
 3. Headers are read from the HTTP response and from `#key: value` lines at the top of the body
    (`populateHeaders`, only `allowedProfileHeaders`). They give the name (`profile-title`, …),
-   `subscription-userinfo` (traffic and expiry), `profile-update-interval` (hours, 1–8760) and
+   `subscription-userinfo` (traffic and expiry; only `upload` and `download` are required — an omitted
+   `total` means unlimited and an omitted `expire` means no expiry), `profile-update-interval` (hours, 1–8760) and
    profile overrides (`fragment`, `keep-top`, `extra-security`, `block-quic`). The user's own choice of extra
    security, the unblocker or neither for the profile wins over `extra-security` (see
    [settings.md](settings.md), "A chain per subscription").
@@ -95,7 +120,7 @@ not send. Any browser on the network can also open the address and send through 
    `serverless: true` header, and the profile tile shows a small "Serverless" mark (`ServerlessMark`);
    otherwise the header is removed. A subscription's own `serverless` header counts only when the
    stored config can not be read (an encrypted one). The same runs after a local add and an offline edit.
-6. The database row is inserted (a new profile is made active; a name that is taken gets a number,
+6. The database row is inserted (a new profile is made active when `activate` is given; a name that is taken gets a number,
    `Name (2)`, `Name (3)`, …) or updated (`active` and `pinned`
    are kept). The temporary file is deleted.
 
@@ -103,7 +128,7 @@ not send. Any browser on the network can also open the address and send through 
 
 The File button picks one or more files (`pickProfileFiles`); `AddProfileNotifier.addFiles` adds
 them one after another in one loading state (`addProfileFiles`), since an add may ask for a password or
-OpenVPN credentials and the core parses one profile at a time. A text file goes the `addClipboard` way;
+OpenVPN credentials and the core parses one profile at a time. A text file goes the `addClipboard` way, also with several links in it;
 a `.zip` becomes one profile of all its files (`readZipText`), named after the zip. A failed file does
 not stop the others: when some were added, a toast names the failed ones; when none was, the first
 failure is shown. A picked image (`qrImageExtensions`: png, jpg, bmp, gif, webp) is not a file
@@ -157,8 +182,10 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
   skipped until it is updated by hand ("update all" ignores that). The days run from its first failure
   to its last one (`failuresAfter`), and a run in which no profile was updated counts for nothing: the
   device was offline, or its network blocks them all. A subscription whose own server says that it is gone
-  (404 or 410 over https: `saysGone`) counts in every run. The summary of "update all" offers the profiles
-  that failed that long for deleting, none checked, and asks before it deletes.
+  (404 or 410 over https: `ProfileFailure.saysGone`) counts in every run. The summary of "update all" offers the profiles
+  that failed that long for deleting, and at once the ones that are gone (`ProfilesUpdateRun.gone`), none
+  checked, and asks before it deletes. An update by hand of a profile that is gone offers the same in its
+  failure dialog (`DownloadFailureDialog.gone`).
 - **In the list:** each remote profile in the profiles list (`ProfileTile`, not the home card) shows
   how long ago it last updated, short beside its name (`ProfileUpdatedAgo`: an icon and `2m`, `3h`,
   `5d`; the whole sentence of `profileUpdatedAgo` on hover), so one that keeps failing stands out.
@@ -235,6 +262,12 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
   same dialog as the proxies page (copy JSON, QR, save), with that proxy alone and the proxies it dials through.
   A protected profile has no "Share" there (`ConfigEditor.canShare` from `ProfileLock.canShareConfig`), as on
   the proxies page.
+- **Sharing or editing a running proxy** (`ProxyInfoDialog`, `RunningProxyConfig` in `single_proxy_config.dart`):
+  its tag is not looked up in the saved profile. A proxy that an update renamed or renumbered keeps the tag it
+  runs with (hiddify-core `StableProxyTags`), and another one may have that tag in the file. The core's
+  `TagInProfile` tells its tag in the saved profile by its options. A proxy of a chain hop's profile is looked
+  up the same way in that profile (`chainProfileMemberOf`), whose updates do not reconnect, and is not shared when either profile is protected. One the
+  profile no longer has is an error, never another proxy.
 - **Duplicate and unreadable proxies:** the config editor marks them (`ConfigProblems.of` in
   `config_document.dart`): a duplicate has every field but `tag` the same, key order ignored; an unreadable
   one has no `type`, is not a JSON object, or has a type the schema does not have. Nothing is deleted: the
@@ -257,7 +290,14 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
   (`OvpnAnswerNeed`, `AuthChallengeDialog`) and gives the answer to that same login (`HiddifyCoreService.answerAuthChallenge`).
   Nothing of it is saved and nothing reconnects, as a code works once; a wrong code comes back as a form with another id, which
   is asked for again. A field may be left empty: the server says when it wants more. OpenVPN's challenges come the same way. A VPN
-  that a proxy goes through is in no group: the main list has it in `detours`, which `OvpnPrompt` reads too. A sign-in in a browser is only shown as the error of the proxy.
+  that a proxy goes through is in no group: the main list has it in `detours`, which `OvpnPrompt` reads too.
+  A sign-in on a web page (single sign-on, SAML) comes as `authChallenge.browser`: `BrowserSignInDialog` (`lib/features/profile/sso/`) shows the
+  page, `SignInWatch` tells when it has what the server waits for (cookies, response headers or a callback address), and the result goes to the same
+  login. Android, iOS and macOS show it in the app (`webview_flutter`); Windows and Linux in a window of an installed Chrome, Edge or Chromium with an
+  empty profile of its own, deleted after it (`ChromiumSignIn`, over the DevTools protocol). The page goes through the core's
+  `SignInProxy`, as the connection itself waits for the sign-in; a web view takes that proxy from iOS 17 and macOS 14 on, so
+  in VPN mode the page does not load on older ones, and the dialog says so (`oldSystemHint`). A snap has its own `/tmp`, so the
+  snap of Chromium gets its profile in `~/snap/chromium/common` (`ChromiumSignIn.profileParent`). On Android read cookies with `sign_in_cookies`: the plugin's `getCookies` cuts a value at its last `=`.
 - **Security step of the wizard:** only for a type whose `tls` has an `enabled` field. OpenVPN, OpenConnect and MASQUE are always in
   TLS of their own, and the core refuses `enabled` or `utls` there.
 - **IKEv2 links:** the core imports a `zedsecure://` link (the ZedSecure app's: base64url JSON with a name and one

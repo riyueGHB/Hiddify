@@ -35,6 +35,34 @@ abstract class LinkParser {
     return target != null && (uri.queryParameters.containsKey('url') || isUrl(target));
   }
 
+  /// Marks a copied text may carry around a link, which are not seen and [String.trim] keeps: zero-width
+  /// characters and the direction marks of right-to-left texts.
+  static final _invisibleEdges = RegExp(
+    r'^[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]+|[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]+$',
+  );
+
+  static final _space = RegExp(r'\s');
+
+  /// Where one link of a list ends: a line break, or a space before the next link.
+  static final _linkBreak = RegExp(r'[\r\n]+|(?<!\s)\s+(?=[^\s:/?#]+://)');
+
+  /// The subscription links [text] is a list of, as they were written, with any space or line break between and
+  /// around them; empty when anything else is in it, such as a server's link or a config. A link that differs from
+  /// one before it only in its name (`#fragment`) is left out. The name may have spaces in it, up to the next link
+  /// or the end of the line.
+  static List<String> list(String text) {
+    final links = <String, String>{};
+    for (final part in text.split(_linkBreak)) {
+      final link = part.trim().replaceAll(_invisibleEdges, '').trim();
+      if (link.isEmpty) continue;
+      final url = parse(link)?.url;
+      // a space is of the link only in its name
+      if (url == null || !isUrl(url) || link.split('#').first.contains(_space)) return const [];
+      links.putIfAbsent(Uri.tryParse(url)?.removeFragment().toString() ?? url, () => link);
+    }
+    return links.values.toList();
+  }
+
   static ProfileLink? simple(String link) {
     if (!isUrl(link)) return null;
     final uri = Uri.parse(link.trim());

@@ -13,6 +13,7 @@ import 'package:hiddify/features/proxy/keep_top/keep_top_widgets.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
 import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
 import 'package:hiddify/features/proxy/widget/proxy_tile.dart';
+import 'package:hiddify/features/proxy/widget/upload_test_dialog.dart';
 import 'package:hiddify/features/route_rules/model/proxy_filter.dart';
 import 'package:hiddify/hiddifycore/generated/google/protobuf/timestamp.pb.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
@@ -68,10 +69,13 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
             FloatingActionButton.small(
               heroTag: 'upload-test',
               onPressed: () async {
-                final count = group.items.where((e) => !e.isGroup && !e.resting).length;
-                if (await ref.read(dialogNotifierProvider.notifier).showSpeedTest(count: count)) {
-                  await ref.read(proxiesOverviewNotifierProvider.notifier).speedTestAll();
-                }
+                final target = await ref
+                    .read(dialogNotifierProvider.notifier)
+                    .showSpeedTest(proxies: group.items.where((e) => !e.isGroup && !e.resting).toList());
+                if (target == null) return;
+                await ref
+                    .read(proxiesOverviewNotifierProvider.notifier)
+                    .speedTestAll(untestedOnly: target == SpeedTestTarget.untested);
               },
               tooltip: t.pages.proxies.speedTest.title,
               child: const Icon(Icons.speed_rounded),
@@ -94,6 +98,8 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
                       .where((e) => !(e.isGroup && (e.tagDisplay == lowestGroupTag || e.tagDisplay == balanceGroupTag)))
                       .length;
                   final groups = ref.read(proxiesOverviewNotifierProvider.notifier).groups;
+                  // the servers behind the automatic mode selected
+                  final carrying = ref.read(proxiesOverviewNotifierProvider.notifier).inUse(group);
                   Widget grid(List<OutboundInfo> items) => SliverGrid.builder(
                     itemCount: items.length,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -107,6 +113,7 @@ class ProxiesOverviewPage extends HookConsumerWidget with PresLogger {
                         // a row keeps its own proxy when the list re-sorts, so a pop plays only on arrival
                         key: ValueKey(proxy.tag),
                         selected: group.selected == proxy.tag,
+                        inUse: carrying.contains(proxy.tag),
                         // a pick goes through hundreds of proxies, a row or two change every second:
                         // their values change in place, nothing pops or loops
                         quiet: group.keepTopPicking,

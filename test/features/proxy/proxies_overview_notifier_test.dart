@@ -452,6 +452,23 @@ void main() {
     expect(repository.uploaded, isEmpty);
   });
 
+  testWidgets('a speed test of the ones not tested yet goes on with the next fastest', (tester) async {
+    await open(tester);
+    // p5 did not answer its ping
+    final items = [proxy('p5', 65535), for (var i = 1; i <= 4; i++) proxy('p$i', i * 100)];
+    await stream(tester, items);
+    await tester.runAsync(() => container.read(ConfigOptions.uploadTestLimit.notifier).update(2));
+    await notifier().speedTestAll(untestedOnly: true);
+    expect(repository.uploaded.map((e) => e.$1), ['p1', 'p2']);
+    items[1].uploadSpeed = Int64(1000);
+    items[2].uploadSpeed = Int64(-1);
+    items[3].uploadQueued = true;
+    await stream(tester, items);
+    repository.uploaded.clear();
+    await notifier().speedTestAll(untestedOnly: true);
+    expect(repository.uploaded.map((e) => e.$1), ['p4', 'p5']);
+  });
+
   testWidgets('a speed test set to all of them tests the group', (tester) async {
     await open(tester);
     await stream(tester, [proxy('a', 300), proxy('b', 100), proxy('c', 200)]);
@@ -572,5 +589,65 @@ void main() {
     await tester.pump();
     expect(container.read(proxiesOverviewNotifierProvider).requireValue!.tag, 'select');
     expect(notifier().groups.map((g) => g.tag), ['select']);
+  });
+
+  group('the proxies in use', () {
+    OutboundGroupList list(String selected) => OutboundGroupList(
+      items: [
+        OutboundGroup(
+          tag: 'select',
+          selectable: true,
+          selected: selected,
+          inUse: [selected],
+          items: [
+            proxy('lowest', 100, group: true),
+            proxy('balance', 100, group: true),
+            for (final tag in ['a', 'b', 'c', 'd']) proxy(tag, 100),
+          ],
+        ),
+        OutboundGroup(tag: 'lowest', selected: 'b', inUse: ['b'], items: [proxy('b', 100)]),
+        OutboundGroup(tag: 'balance', selected: 'a', inUse: ['a', 'c', 'd'], items: [proxy('a', 100)]),
+        OutboundGroup(tag: 'turns', selected: 'a', items: [proxy('a', 100)]),
+        OutboundGroup(tag: 'nested', selected: 'lowest', inUse: ['lowest'], items: [proxy('lowest', 100)]),
+        OutboundGroup(tag: 'loop', selected: 'loop', inUse: ['loop'], items: [proxy('loop', 100)]),
+      ],
+    );
+    Set<String> inUse(String selected) => proxiesInUse(list(selected).items.first, list(selected).items);
+
+    test('are those of the automatic mode selected', () {
+      expect(inUse('lowest'), {'b'});
+      expect(inUse('balance'), {'a', 'c', 'd'}, reason: 'all it spreads over, not only the one it shows');
+      expect(inUse('nested'), {'b'});
+    });
+
+    test('are none for a pick of the user, or a mode that turns with every connection', () {
+      expect(inUse('b'), isEmpty);
+      expect(inUse('turns'), isEmpty);
+      expect(inUse('loop'), isEmpty);
+    });
+
+    testWidgets('have a border on the page, which goes when the user picks one', (tester) async {
+      await open(tester);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: ProxiesOverviewPage()),
+        ),
+      );
+      repository.updates.add(right(list('balance')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final border = find.byKey(const ValueKey('in-use'));
+      Set<String> marked() => {
+        for (final tile in tester.widgetList<ProxyTile>(find.ancestor(of: border, matching: find.byType(ProxyTile))))
+          tile.proxy.tag,
+      };
+      expect(marked(), {'a', 'c', 'd'});
+
+      await notifier().changeProxy('select', 'c');
+      await tester.pump();
+      expect(marked(), isEmpty, reason: 'the row picked is filled');
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }

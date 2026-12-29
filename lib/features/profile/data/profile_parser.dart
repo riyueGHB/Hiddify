@@ -73,6 +73,7 @@ class ProfileParser with InfraLogger {
     'tls-tricks',
     'chain-status',
     'extra-security',
+    'unblocker',
     'keep-top',
     'keep-top-quick',
     'keep-top-first-found',
@@ -342,7 +343,7 @@ class ProfileParser with InfraLogger {
         }
 
         try {
-          final link = line.trimRight();
+          final link = line.trim();
           final response = await _coreFetch(link, identity, cancel: cancelToken.whenCancel.then((_) {}));
           if (cancelToken.isCancelled) return;
           if (DownloadProblem.ofCore(response) case final problem?) throw StateError(problem.name);
@@ -351,7 +352,7 @@ class ProfileParser with InfraLogger {
           if (cancelToken.isCancelled) return;
           // the full url carries the user's token, so only the host is logged
           loggy.warning(
-            'dropped an inner subscription link that failed to download: ${Uri.tryParse(line.trimRight())?.host}',
+            'dropped an inner subscription link that failed to download: ${Uri.tryParse(line.trim())?.host}',
           );
           results[currentIndex] = '';
         }
@@ -369,8 +370,9 @@ class ProfileParser with InfraLogger {
   /// An http(s) line is a subscription link only when its URL has a path. HTTP proxy links have none: the core reads
   /// their options from the query.
   static bool _isSubscriptionLink(String line) {
-    if (!line.startsWith('http://') && !line.startsWith('https://')) return false;
-    final path = Uri.tryParse(line.trimRight())?.path ?? '';
+    final link = line.trim();
+    if (!link.startsWith('http://') && !link.startsWith('https://')) return false;
+    final path = Uri.tryParse(link)?.path ?? '';
     return path.isNotEmpty && path != '/';
   }
 
@@ -448,7 +450,9 @@ class ProfileParser with InfraLogger {
       final value = num.tryParse(parts[1].trim());
       map[key] = (value == null || !value.isFinite || value < 0) ? null : value.toInt();
     }
-    if (map case {"upload": final upload?, "download": final download?, "total": final total, "expire": var expire}) {
+    if (map case {"upload": final upload?, "download": final download?}) {
+      final total = map["total"];
+      var expire = map["expire"];
       final total1 = (total == null || total == 0) ? infiniteTrafficThreshold + 1 : total;
       // An expiry past the threshold is no expiry; it may also be beyond what DateTime holds.
       // One below [minimumExpireTimestamp] is no instant either (e.g. a duration such as `expire=7`):
@@ -792,6 +796,7 @@ class ProfileParser with InfraLogger {
     // keys, so these string values must not leak through unchanged.
     final fragmentInput = headers.remove('fragment')?.toString();
     headers.remove('extra-security');
+    headers.remove('unblocker');
     final keepTopInput = headers.remove('keep-top')?.toString();
     final blockQuicInput = headers.remove('block-quic')?.toString();
     // the user's choices only, never a subscription's
@@ -806,11 +811,18 @@ class ProfileParser with InfraLogger {
     headers.remove('keep-top-pinned');
     filterKeys.forEach(headers.remove);
 
-    // chain-status: what the user chose for the profile wins, with the hop's mode from the settings.
+    // chain-status: what the user chose for the profile wins, with the hop from the settings, or from
+    // the profile they picked for it.
     // Otherwise extra-security: exactly one documented mode. The app's own setting takes
     // precedence over the subscription; an unrecognised value is ignored.
     if (userOverride?.chain case final chain?) {
       headers['chain-status'] = chain.key;
+      if (userOverride?.chainProfileId case final id? when !chain.isOff()) {
+        headers[chain.isUnblocker() ? 'unblocker' : 'extra-security'] = {
+          'mode': ChainMode.profile.key,
+          'profile': {'id': id},
+        };
+      }
     } else if (askedExtraSecurity(populatedHeaders: populatedHeaders, userOverride: userOverride) case final mode?) {
       headers['chain-status'] = ChainStatus.extraSecurity.key;
       headers['extra-security'] = {'mode': mode.key};

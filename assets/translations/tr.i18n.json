@@ -189,6 +189,11 @@
         "hint": "Dokun: yükleme hızı · Basılı tut: indirme hızı",
         "hintBoth": "Dokun: iki hız · Basılı tut: indirme hızı"
       },
+      "speedCheck": {
+        "title": "Otomatik hız denetimi",
+        "passed": "${seconds} sn içinde geçti",
+        "failed": "Başarısız"
+      },
       "speedTest": {
         "title": "Hız testi",
         "what": "Ne test edilsin",
@@ -213,6 +218,7 @@
         "which": "Hangi proxy'ler",
         "shown": "Gösterilen ($n)",
         "chosen": "Seçilen ($n)",
+        "untested": "Test edilmeyen ($n)",
         "parallel": "Aynı anda proxy sayısı",
         "parallelNote": "Birkaçını aynı anda test etmek daha hızlıdır, ancak internetinizi paylaşırlar ve her biri daha düşük hız gösterir. En doğru sonuç tek tek testtedir."
       },
@@ -292,6 +298,7 @@
         "clipboardTip": "Bağlantı, yapılandırma veya QR kod görüntüsü · $shortcut",
         "fileTip": "Profil dosyası veya QR kod görüntüsü",
         "screenTip": "Ekranda bir QR kod seçin",
+        "clipboardNoText": "Önce bir bağlantı veya yapılandırma kopyalayın",
         "clipboardEmpty": "Önce bir bağlantı, yapılandırma veya QR kod görüntüsü kopyalayın",
         "fileEmpty": "Bu dosyada profil veya QR kod yok"
       },
@@ -1561,6 +1568,10 @@
       "missingPrivilegeMsg": "VPN modu başlatılamıyor. Uygulamayı yönetici olarak yeniden başlatın veya servis modunu değiştirin.",
       "tunAddressInUse": "Başka bir VPN etkin",
       "tunAddressInUseMsg": "VPN modu başlatılamıyor. Diğer VPN'i kapatın veya servis modunu değiştirin.",
+      "portUnavailable": "${port} numaralı bağlantı noktası kullanılamıyor",
+      "portUnavailableMsg": "Sistem veya başka bir uygulama onu kullanıyor. Ayarlardan başka bir bağlantı noktası seçin.",
+      "portUnavailableOffer": "Sistem veya başka bir uygulama onu kullanıyor. Hiddify bunun yerine ${newPort} numaralı bağlantı noktasını kullanabilir. ${port} ile ayarladığınız uygulama ve cihazlara yeni numarayı girmeniz gerekir.",
+      "usePort": "${port} numarasını kullan",
       "invalidConfigOptions": "Geçersiz yapılandırma seçenekleri",
       "invalidConfig": "Geçersiz yapılandırma",
       "missingConfig": "Bu profilin yapılandırması eksik. Profili güncelleyin veya yeniden ekleyin."

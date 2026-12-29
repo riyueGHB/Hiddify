@@ -40,6 +40,7 @@ import 'package:hiddify/features/profile/widget/skipped_links_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_tags_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top_dialog.dart';
+import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
 import 'package:hiddify/features/proxy/widget/upload_test_dialog.dart';
 import 'package:hiddify/features/qr_image/widget/qr_codes_dialog.dart';
 import 'package:hiddify/features/route_rules/notifier/rule_proxies_provider.dart';
@@ -250,10 +251,16 @@ class DialogNotifier extends _$DialogNotifier {
     return await _show<List<String>?>(RuleProxiesDialog(proxies: proxies, selected: selected));
   }
 
-  /// How a speed test of the proxy list runs, saved; true once saved. With [start], its button
-  /// starts the test. [count] is how many proxies the list has, when known.
-  Future<bool> showSpeedTest({int? count, bool start = true}) async {
-    return await _show<SpeedTestTarget?>(SpeedTestDialog(count: count, start: start)) != null;
+  /// How a speed test of the proxy list runs, saved: of all [proxies], when known, or of those not
+  /// tested yet; which, once saved, or null when dismissed. With [start], its button starts the test.
+  Future<SpeedTestTarget?> showSpeedTest({List<OutboundInfo>? proxies, bool start = true}) async {
+    return await _show<SpeedTestTarget?>(
+      SpeedTestDialog(
+        count: proxies?.length,
+        untested: proxies == null ? null : (direction) => withoutSpeed(proxies, direction).length,
+        start: start,
+      ),
+    );
   }
 
   /// The speed test of the proxy picker: of the [shown] proxies or the [chosen] ones; which, once
@@ -380,8 +387,9 @@ class DialogNotifier extends _$DialogNotifier {
   }
 
   /// Why a subscription could not be downloaded, in plain words; [action] is what failed.
-  Future<void> showDownloadFailure(ProfileDownloadFailure failure, {String? action}) async {
-    return await _show<void>(DownloadFailureDialog(failure: failure, action: action));
+  /// [gone] is the profile of it, when the dialog offers to delete that.
+  Future<void> showDownloadFailure(ProfileDownloadFailure failure, {String? action, ProfileEntity? gone}) async {
+    return await _show<void>(DownloadFailureDialog(failure: failure, action: action, gone: gone));
   }
 
   /// A profile that holds no config the app can read, with what was received in its details.

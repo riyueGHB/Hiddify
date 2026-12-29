@@ -261,6 +261,11 @@
         "hintBoth": "点按：两个速度 · 长按：下载速度",
         "queued": "排队等待测试"
       },
+      "speedCheck": {
+        "title": "自动速度检查",
+        "passed": "通过，用时 ${seconds} 秒",
+        "failed": "未通过"
+      },
       "speedTest": {
         "title": "测速",
         "what": "测试项目",
@@ -285,6 +290,7 @@
         "which": "哪些代理",
         "shown": "显示的 ($n)",
         "chosen": "已选 ($n)",
+        "untested": "未测试 ($n)",
         "parallel": "同时测试数量",
         "parallelNote": "同时测试多个代理更快，但它们会共享您的网络，因此每个显示的速度都会偏低。逐个测试最准确。"
       },
@@ -422,6 +428,7 @@
         "clipboardTip": "链接、配置或二维码图片 · $shortcut",
         "fileTip": "配置文件或二维码图片",
         "screenTip": "在屏幕上选择二维码",
+        "clipboardNoText": "请先复制链接或配置",
         "clipboardEmpty": "请先复制链接、配置或二维码图片",
         "fileEmpty": "此文件中没有配置或二维码"
       },
@@ -460,7 +467,11 @@
         "saveFailed": "无法保存到配置文件中",
         "challengeMsg": "登录“${name}”还需要一步。您的回答不会被保存。",
         "challengeAnswer": "验证码",
-        "challengeFailed": "服务器已不再等待此回答。请重新连接后再试。"
+        "challengeFailed": "服务器已不再等待此回答。请重新连接后再试。",
+        "browserMsg": "请在打开的浏览器窗口中登录“${name}”。",
+        "browserMissing": "要登录，请安装 Chrome、Edge 或 Chromium，然后重新连接。",
+        "browserFailed": "登录页面未能打开。请重新连接后再试。",
+        "browserOldSystem": "如果此页面无法加载，请更新系统：在 VPN 模式下，登录需要 ${system} 或更高版本。"
       },
       "protection": {
         "fullMsg": "此配置文件已由服务商加密。你可以用它连接，但无法查看、编辑或分享其配置。",
@@ -585,7 +596,8 @@
         "skippedLinks": "无法读取的配置：${count}\n${reason}",
         "add": {
           "failure": "添加配置文件失败",
-          "filesPartial": "已添加 ${added} 个\n${failed} 个失败：${names}"
+          "filesPartial": "已添加 ${added} 个\n${failed} 个失败：${names}",
+          "tooManyLinks": "链接过多：${count} 个\n每次最多添加 ${max} 个。"
         },
         "update": {
           "success": "配置文件已更新",
@@ -645,6 +657,10 @@
         },
         "allGood": "所有订阅都是最新的",
         "none": "没有可更新的订阅",
+        "gone": {
+          "title": "已不存在",
+          "hint": "服务商的服务器表示这些订阅不存在。要删除它们吗？"
+        },
         "stale": {
           "title": "已连续失败超过 3 天",
           "hint": "这些订阅已超过 3 天未能更新。要删除它们吗？",
@@ -1025,6 +1041,7 @@
         "realSpeedTestNoSize": "请选择上传或下载大小：两者都为“无”时不会进行测试。",
         "realSpeedTestUpload": "上传大小",
         "realSpeedTestDownload": "下载大小",
+        "realSpeedTestMark": "每次测试后，经过此检查的服务器会在代理页面显示速度表标记：绿色表示通过，红色表示未通过。",
         "realSpeedTestNone": "无",
         "realSpeedTestKb": "$size KB",
         "manualNote": "在代理页面手动选择的服务器会一直保留，直到你在这里再次选择目标。",
@@ -1849,6 +1866,8 @@
         "languages": "语言",
         "unknown": "未知",
         "mismatch": "你的时区位于 ${country}，但你的地址在别处：网站可以判断你使用了代理。",
+        "suggestZone": "你的地址看起来位于 ${zone} 时区，这是根据你的 IP 推测的。如需保持一致，请将此设备设为该时区，并在断开连接后改回。",
+        "dateSettings": "日期和时间设置",
         "tipLocation": "不要让浏览器使用你的位置，或设为每次询问。",
         "test": "在 ipleak.net 进行完整检查"
       },
@@ -1942,6 +1961,8 @@
       "holdSubtitle": "点按连接按钮、托盘、通知或快捷设置磁贴不会停止 VPN。",
       "quick": "在快速设置中显示",
       "quickSubtitle": "断网保护开启期间，始终显示在那里。",
+      "exitTimeZone": "建议匹配的时区",
+      "exitTimeZoneSubtitle": "泄漏测试会将此设备的时区与服务器的时区进行比较，并在服务器更换时重新检查。它不会自行更改时区。",
       "alwaysOn": "始终开启的 VPN",
       "alwaysOnSubtitle": "同时请在 Android 设置中开启“在没有 VPN 的情况下屏蔽连接”，这样即使 Hiddify 未运行，流量也保持被封锁。",
       "leakTest": "检查是否存在泄漏",
@@ -2636,6 +2657,10 @@
           "title": "链接打开了一个网页",
           "why": "VPN 服务商的服务器返回的是网页，而不是订阅。链接可能有误，或页面要求你登录。"
         },
+        "text": {
+          "title": "这是普通文本",
+          "why": "其中没有链接或配置。请复制完整的链接或配置，然后重试。"
+        },
         "unreadable": {
           "title": "订阅中未找到服务器",
           "why": "Hiddify 无法从收到的内容中读取任何服务器。"
@@ -2808,6 +2833,10 @@
       "missingPrivilegeMsg": "VPN 模式无法启动。请以管理员身份重新启动应用，或更改服务模式。",
       "tunAddressInUse": "另一个 VPN 正在运行",
       "tunAddressInUseMsg": "VPN 模式无法启动。请关闭另一个 VPN，或更改服务模式。",
+      "portUnavailable": "端口 ${port} 不可用",
+      "portUnavailableMsg": "系统或其他应用正在使用该端口。请在设置中选择其他端口。",
+      "portUnavailableOffer": "系统或其他应用正在使用该端口。Hiddify 可以改用端口 ${newPort}。使用端口 ${port} 设置过的应用和设备需要改为新端口。",
+      "usePort": "使用端口 ${port}",
       "invalidConfigOptions": "配置选项无效",
       "invalidConfig": "配置无效",
       "missingConfig": "此配置文件的配置缺失。请更新配置文件，或重新添加。"

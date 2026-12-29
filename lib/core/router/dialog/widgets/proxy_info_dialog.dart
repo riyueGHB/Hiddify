@@ -6,12 +6,14 @@ import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/notification/in_app_notification_controller.dart';
 import 'package:hiddify/core/router/dialog/dialog_notifier.dart';
 import 'package:hiddify/features/chain/notifier/active_chain.dart';
+import 'package:hiddify/features/chain/notifier/chain_profile_notifier.dart';
 import 'package:hiddify/features/profile/data/profile_data_providers.dart';
 import 'package:hiddify/features/profile/model/profile_entity.dart';
 import 'package:hiddify/features/profile/model/profile_protection.dart';
 import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
 import 'package:hiddify/features/proxy/active/active_proxy_notifier.dart';
 import 'package:hiddify/features/proxy/active/ip_widget.dart';
+import 'package:hiddify/features/proxy/data/proxy_data_providers.dart';
 import 'package:hiddify/features/proxy/data/single_proxy_config.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top.dart';
 import 'package:hiddify/features/proxy/model/proxy_entity.dart';
@@ -19,6 +21,7 @@ import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
 import 'package:hiddify/features/proxy/service_check/service_check_dialog.dart';
 import 'package:hiddify/features/proxy/widget/insecure_proxy.dart';
 import 'package:hiddify/features/proxy/widget/server_upgrade.dart';
+import 'package:hiddify/features/proxy/widget/transfer_check.dart';
 import 'package:hiddify/features/proxy/widget/upload_speed.dart';
 import 'package:hiddify/features/settings/data/config_option_repository.dart';
 import 'package:hiddify/features/settings/widget/preference_tile.dart';
@@ -140,8 +143,13 @@ class ProxyInfoDialog extends ConsumerWidget with PresLogger {
         ) ??
         outboundInfo;
     // an encrypted profile's proxies are run, never edited, shared or copied
+    bool isLocked(ProfileEntity profile) => ref.watch(profileLockProvider(profile)).value?.isProtected ?? true;
     final active = ref.watch(activeProfileProvider).value;
-    final locked = active != null && (ref.watch(profileLockProvider(active)).value?.isProtected ?? true);
+    // a proxy a chain hop took from another profile is that one's
+    final member = chainProfileMemberOf(proxy.tag);
+    final hopProfile = member == null ? null : ref.watch(chainProfileNotifierProvider(member.hop)).value;
+    final locked =
+        (active != null && isLocked(active)) || (member != null && (hopProfile == null || isLocked(hopProfile)));
     final canShare = !locked && _canShare(proxy);
     return AlertDialog(
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -206,23 +214,13 @@ class ProxyInfoDialog extends ConsumerWidget with PresLogger {
 
   static String _name(OutboundInfo proxy) => baseTag(proxy.tagDisplay.isNotEmpty ? proxy.tagDisplay : proxy.tag);
 
-  /// The config of [proxy] alone, from the active profile, which the running proxies come from.
-  static Future<String> _loadConfig(WidgetRef ref, OutboundInfo proxy) async {
-    final profile = await ref.read(activeProfileProvider.future);
-    if (profile == null) throw StateError('no active profile');
-    final repo = ref.read(profileRepositoryProvider).requireValue;
-    final raw = (await repo.getRawConfig(profile.id).run()).toNullable();
-    final config =
-        singleProxyConfig(proxy.tag, host: proxy.host, port: proxy.port, raw: raw) ??
-        singleProxyConfig(
-          proxy.tag,
-          host: proxy.host,
-          port: proxy.port,
-          generated: (await repo.generateConfig(profile.id).run()).toNullable(),
-        );
-    if (config == null) throw StateError('proxy [${proxy.tag}] not found in the profile');
-    return config;
-  }
+  /// The config of [proxy] alone, from the saved profile it comes from.
+  Future<String> _loadConfig(WidgetRef ref, OutboundInfo proxy) => RunningProxyConfig(
+    profiles: ref.read(profileRepositoryProvider).requireValue,
+    proxies: ref.read(proxyRepositoryProvider),
+    activeProfile: () => ref.read(activeProfileProvider.future),
+    chainProfile: (hop) => ref.read(chainProfileNotifierProvider(hop).future),
+  ).load(proxy.tag);
 
   Future<void> _share(WidgetRef ref, OutboundInfo proxy) async {
     final t = ref.read(translationsProvider).requireValue;
@@ -230,7 +228,15 @@ class ProxyInfoDialog extends ConsumerWidget with PresLogger {
         .read(dialogNotifierProvider.notifier)
         .showShareProxy(
           name: _name(proxy),
-          loadConfig: () => _loadConfig(ref, proxy),
+          loadConfig: () async {
+            try {
+              return await _loadConfig(ref, proxy);
+            } catch (e, stackTrace) {
+              // the dialog shows only that it failed
+              loggy.warning('making the config of proxy [${proxy.tag}] failed', e, stackTrace);
+              rethrow;
+            }
+          },
           title: t.pages.proxies.single.shareTitle,
           configHint: t.pages.proxies.single.configHint,
         );
@@ -390,6 +396,8 @@ class OutboundInfoWidget extends ConsumerWidget {
         ),
       if (ip.org.isNotEmpty) (Icons.business_outlined, info.organization, ip.org),
       if (server.isNotEmpty) (Icons.dns_outlined, info.server, server),
+      if (proxy.hasTransferCheck())
+        (Icons.speed_rounded, t.pages.proxies.speedCheck.title, transferCheckText(context, t, proxy.transferCheck)),
       if (proxy.tag != proxy.tagDisplay) (Icons.sell_outlined, info.fullTag, proxy.tag),
     ];
     return Column(

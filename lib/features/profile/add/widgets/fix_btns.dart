@@ -41,11 +41,16 @@ Future<List<PlatformFile>> pickProfileFiles({TargetPlatform? platform}) {
   );
 }
 
-/// What the clipboard holds: a link or a config, or on desktop the image of a QR code.
+/// Adds what the clipboard holds: a link, several subscription links or a config, or on desktop the image of a
+/// QR code.
 Future<void> addFromClipboard(WidgetRef ref) async {
   final add = ref.read(addProfileNotifierProvider.notifier);
   final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text ?? '';
-  if (text.trim().isNotEmpty || !PlatformUtils.isDesktop) return add.addClipboard(text);
+  if (text.trim().isNotEmpty) return add.addClipboard(text);
+  if (!PlatformUtils.isDesktop) {
+    final t = ref.read(translationsProvider).requireValue;
+    return ref.read(inAppNotificationControllerProvider).showInfoToast(t.pages.profiles.addFrom.clipboardNoText);
+  }
   final codes = await ref.read(qrImageNotifierProvider.notifier).clipboard();
   if (codes == null) {
     final t = ref.read(translationsProvider).requireValue;

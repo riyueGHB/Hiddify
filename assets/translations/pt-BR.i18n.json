@@ -189,6 +189,11 @@
         "hint": "Toque: velocidade de upload · Segure: velocidade de download",
         "hintBoth": "Toque: as duas velocidades · Segure: velocidade de download"
       },
+      "speedCheck": {
+        "title": "Verificação automática de velocidade",
+        "passed": "Aprovado em ${seconds} s",
+        "failed": "Reprovado"
+      },
       "speedTest": {
         "title": "Teste de velocidade",
         "what": "O que testar",
@@ -213,6 +218,7 @@
         "which": "Quais proxies",
         "shown": "Exibidos ($n)",
         "chosen": "Escolhidos ($n)",
+        "untested": "Não testados ($n)",
         "parallel": "Proxies ao mesmo tempo",
         "parallelNote": "Testar vários ao mesmo tempo é mais rápido, mas eles dividem sua internet e cada um mostra uma velocidade menor. Um de cada vez é o mais preciso."
       },
@@ -292,6 +298,7 @@
         "clipboardTip": "Um link, uma configuração ou uma imagem de código QR · $shortcut",
         "fileTip": "Um arquivo de perfil ou uma imagem de código QR",
         "screenTip": "Escolha um código QR na tela",
+        "clipboardNoText": "Primeiro copie um link ou uma configuração",
         "clipboardEmpty": "Primeiro copie um link, uma configuração ou uma imagem de código QR",
         "fileEmpty": "Nenhum perfil ou código QR neste arquivo"
       },
@@ -1561,6 +1568,10 @@
       "missingPrivilegeMsg": "O modo VPN não pode iniciar. Reinicie o aplicativo como administrador ou altere o modo de serviço.",
       "tunAddressInUse": "Outra VPN está ativa",
       "tunAddressInUseMsg": "O modo VPN não pode iniciar. Desative a outra VPN ou altere o modo de serviço.",
+      "portUnavailable": "A porta ${port} não está disponível",
+      "portUnavailableMsg": "O sistema ou outro aplicativo está usando essa porta. Escolha outra porta nas configurações.",
+      "portUnavailableOffer": "O sistema ou outro aplicativo está usando essa porta. O Hiddify pode usar a porta ${newPort} no lugar dela. Os aplicativos e dispositivos configurados com a porta ${port} precisam da nova.",
+      "usePort": "Usar a porta ${port}",
       "invalidConfigOptions": "Opções de configuração inválidas",
       "invalidConfig": "Configuração inválida",
       "missingConfig": "A configuração deste perfil está ausente. Atualize o perfil ou adicione-o novamente."

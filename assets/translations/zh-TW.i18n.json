@@ -192,6 +192,11 @@
         "hint": "點按：上傳速度 · 長按：下載速度",
         "hintBoth": "點按：兩個速度 · 長按：下載速度"
       },
+      "speedCheck": {
+        "title": "自動速度檢查",
+        "passed": "通過，用時 ${seconds} 秒",
+        "failed": "未通過"
+      },
       "speedTest": {
         "title": "測速",
         "what": "測試項目",
@@ -216,6 +221,7 @@
         "which": "哪些代理",
         "shown": "顯示的 ($n)",
         "chosen": "已選 ($n)",
+        "untested": "未測試 ($n)",
         "parallel": "同時測試數量",
         "parallelNote": "同時測試多個代理更快，但它們會共用您的網路，因此每個顯示的速度都會偏低。逐個測試最準確。"
       },
@@ -310,6 +316,7 @@
         "clipboardTip": "連結、設定或 QR Code 圖片 · $shortcut",
         "fileTip": "設定檔或 QR Code 圖片",
         "screenTip": "在螢幕上選取 QR Code",
+        "clipboardNoText": "請先複製連結或設定",
         "clipboardEmpty": "請先複製連結、設定或 QR Code 圖片",
         "fileEmpty": "此檔案中沒有設定檔或 QR Code"
       },
@@ -1587,6 +1594,10 @@
       "missingPrivilegeMsg": "VPN 模式無法啟動。請以管理員身份重新啟動應用，或更改服務模式。",
       "tunAddressInUse": "另一個 VPN 正在執行",
       "tunAddressInUseMsg": "VPN 模式無法啟動。請關閉另一個 VPN，或更改服務模式。",
+      "portUnavailable": "連接埠 ${port} 無法使用",
+      "portUnavailableMsg": "系統或其他應用程式正在使用該連接埠。請在設定中選擇其他連接埠。",
+      "portUnavailableOffer": "系統或其他應用程式正在使用該連接埠。Hiddify 可以改用連接埠 ${newPort}。使用連接埠 ${port} 設定過的應用程式和裝置需要改為新的連接埠。",
+      "usePort": "使用連接埠 ${port}",
       "invalidConfigOptions": "設定選項無效",
       "invalidConfig": "設定無效",
       "missingConfig": "此設定檔的設定遺失。請更新設定檔，或重新新增。"

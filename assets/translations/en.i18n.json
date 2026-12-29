@@ -261,6 +261,11 @@
         "hintBoth": "Tap: both speeds · Hold: download speed",
         "queued": "Waiting for its turn to be tested"
       },
+      "speedCheck": {
+        "title": "Automatic speed check",
+        "passed": "Passed in ${seconds} s",
+        "failed": "Failed"
+      },
       "speedTest": {
         "title": "Speed test",
         "what": "What to test",
@@ -285,6 +290,7 @@
         "which": "Which proxies",
         "shown": "Shown ($n)",
         "chosen": "Chosen ($n)",
+        "untested": "Not tested ($n)",
         "parallel": "Proxies at once",
         "parallelNote": "Testing several at once is faster, but they share your internet, so each shows a lower speed. One at a time is the most accurate."
       },
@@ -422,6 +428,7 @@
         "clipboardTip": "A link, a config or a QR code image · $shortcut",
         "fileTip": "A profile file or a QR code image",
         "screenTip": "Pick a QR code on the screen",
+        "clipboardNoText": "Copy a link or a config first",
         "clipboardEmpty": "Copy a link, a config or a QR code image first",
         "fileEmpty": "No profile or QR code in this file"
       },
@@ -460,7 +467,11 @@
         "saveFailed": "Could not save it in the profile",
         "challengeMsg": "“${name}” needs one more step to sign in. Your answer is not saved.",
         "challengeAnswer": "Code",
-        "challengeFailed": "The server no longer waits for this answer. Reconnect to try again."
+        "challengeFailed": "The server no longer waits for this answer. Reconnect to try again.",
+        "browserMsg": "Sign in to “${name}” in the browser window that opened.",
+        "browserMissing": "To sign in, install Chrome, Edge, or Chromium, then reconnect.",
+        "browserFailed": "The sign-in page did not open. Reconnect to try again.",
+        "browserOldSystem": "If this page does not load, update your system: in VPN mode, signing in needs ${system} or later."
       },
       "protection": {
         "fullMsg": "This profile is encrypted by its provider. You can connect with it, but its config cannot be viewed, edited or shared.",
@@ -585,7 +596,8 @@
         "skippedLinks": "Configs that couldn’t be read: ${count}\n${reason}",
         "add": {
           "failure": "Failed to add profile",
-          "filesPartial": "${added} added\n${failed} failed: ${names}"
+          "filesPartial": "${added} added\n${failed} failed: ${names}",
+          "tooManyLinks": "Too many links: ${count}\nAdd up to ${max} at a time."
         },
         "update": {
           "success": "Profile updated",
@@ -645,6 +657,10 @@
         },
         "allGood": "Every subscription is up to date",
         "none": "There are no subscriptions to update",
+        "gone": {
+          "title": "No longer exist",
+          "hint": "The provider’s server says these subscriptions don’t exist. Delete them?"
+        },
         "stale": {
           "title": "Failing for over 3 days",
           "hint": "These subscriptions have not updated for more than 3 days. Delete them?",
@@ -1026,6 +1042,7 @@
         "realSpeedTestNoSize": "Choose an upload or download size: with both at none nothing is tested.",
         "realSpeedTestUpload": "Upload size",
         "realSpeedTestDownload": "Download size",
+        "realSpeedTestMark": "After each test, the servers checked this way get a speedometer mark on the proxies page: green if they passed, red if they failed.",
         "realSpeedTestNone": "None",
         "realSpeedTestKb": "$size KB",
         "manualNote": "A server you pick by hand on the proxies page is kept until you choose a goal here again.",
@@ -1850,6 +1867,8 @@
         "languages": "Languages",
         "unknown": "Unknown",
         "mismatch": "Your time zone is in ${country}, but your address is elsewhere: sites can tell you use a proxy.",
+        "suggestZone": "Your address looks like it’s in the ${zone} time zone. This is a guess from your IP. To match it, set this device to that time zone, and set it back when you disconnect.",
+        "dateSettings": "Date and time settings",
         "tipLocation": "Don’t let browsers use your location, or let them ask each time.",
         "test": "Full check at ipleak.net"
       },
@@ -1943,6 +1962,8 @@
       "holdSubtitle": "A tap on the connect button, the tray, the notification or the tile doesn't stop the VPN.",
       "quick": "Show in quick settings",
       "quickSubtitle": "While the kill switch is on, it's always shown there.",
+      "exitTimeZone": "Suggest a matching time zone",
+      "exitTimeZoneSubtitle": "The leak test compares this device’s time zone with your server’s, and checks again when the server changes. It never changes the time zone itself.",
       "alwaysOn": "Always-on VPN",
       "alwaysOnSubtitle": "Also turn on Block connections without VPN in Android's settings, so traffic stays blocked even when Hiddify isn't running.",
       "leakTest": "Check for leaks",
@@ -2639,6 +2660,10 @@
           "title": "The link opened a web page",
           "why": "The VPN provider’s server sent a web page, not a subscription. The link may be wrong, or the page asks you to sign in."
         },
+        "text": {
+          "title": "This is plain text",
+          "why": "It has no link or config. Copy the whole link or config and try again."
+        },
         "unreadable": {
           "title": "No server found in the subscription",
           "why": "Hiddify could not read any server in what it received."
@@ -2811,6 +2836,10 @@
       "missingPrivilegeMsg": "VPN mode can’t start. Relaunch the app as administrator or change service mode.",
       "tunAddressInUse": "Another VPN is active",
       "tunAddressInUseMsg": "VPN mode can’t start. Turn off the other VPN or change service mode.",
+      "portUnavailable": "Port ${port} is unavailable",
+      "portUnavailableMsg": "The system or another app is using it. Choose another port in the settings.",
+      "portUnavailableOffer": "The system or another app is using it. Hiddify can use port ${newPort} instead. Apps and devices you set up with port ${port} need the new one.",
+      "usePort": "Use port ${port}",
       "invalidConfigOptions": "Invalid configuration options",
       "invalidConfig": "Invalid configuration",
       "missingConfig": "This profile's configuration is missing. Update the profile, or add it again."

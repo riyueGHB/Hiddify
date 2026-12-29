@@ -16,6 +16,7 @@ import 'package:hiddify/features/proxy/overview/proxies_overview_notifier.dart';
 import 'package:hiddify/features/proxy/widget/insecure_proxy.dart';
 import 'package:hiddify/features/proxy/widget/proxy_type_label.dart';
 import 'package:hiddify/features/proxy/widget/server_upgrade.dart';
+import 'package:hiddify/features/proxy/widget/transfer_check.dart';
 import 'package:hiddify/features/proxy/widget/upload_speed.dart';
 import 'package:hiddify/gen/assets.gen.dart';
 import 'package:hiddify/hiddifycore/generated/v2/hcore/hcore.pb.dart';
@@ -28,6 +29,7 @@ class ProxyTile extends HookConsumerWidget with PresLogger {
     this.proxy, {
     super.key,
     required this.selected,
+    this.inUse = false,
     required this.onTap,
     this.testable = true,
     this.showPing = true,
@@ -37,6 +39,10 @@ class ProxyTile extends HookConsumerWidget with PresLogger {
 
   final OutboundInfo proxy;
   final bool selected;
+
+  /// Whether the automatic mode selected sends the traffic through this proxy now: a thin border
+  /// marks it, as the filled row is the user's own pick.
+  final bool inUse;
   final GestureTapCallback? onTap;
 
   /// Whether a tap on the ping or the speeds tests the proxy; else a tap anywhere is the row's.
@@ -109,9 +115,11 @@ class ProxyTile extends HookConsumerWidget with PresLogger {
           : _ping(context, state, style, colors, t, arrived: arrived),
     );
 
+    final name = proxy.displayName(t);
     final tile = ListTile(
       title: Text(
-        proxy.displayName(t),
+        name,
+        semanticsLabel: inUse ? '$name, ${t.pages.proxies.activeProxy}' : null,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: faded ? theme.colorScheme.onSurface.withValues(alpha: _fadedAlpha) : null),
       ),
@@ -152,6 +160,8 @@ class ProxyTile extends HookConsumerWidget with PresLogger {
           // (a time past what a DateTime holds, from a damaged marks file, would throw in build)
           if (proxy.lastUse > 0 && proxy.lastUse <= _maxDateTimeMs)
             _UsedBeforeBadge(lastUse: proxy.lastUse.toInt(), faded: faded),
+          // its speed was checked automatically: whether the check ran, and what it found
+          if (proxy.hasTransferCheck()) TransferCheckBadge(proxy.transferCheck, faded: faded),
           Flexible(
             child: ProxyTypeLabel(
               proxy.typeWithoutStatus,
@@ -219,7 +229,31 @@ class ProxyTile extends HookConsumerWidget with PresLogger {
       onLongPress: () async => await ref.read(dialogNotifierProvider.notifier).showProxyInfo(outboundInfo: proxy),
       horizontalTitleGap: 4,
     );
-    return _Quiet(quiet: quiet, child: tile);
+    return _Quiet(
+      quiet: quiet,
+      // the stack is there either way, so the row keeps its state when the mark comes or goes
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          tile,
+          // over the row, not the tile's own shape: that one moves the content by its width; and
+          // inside it, so two marked rows side by side keep their own borders
+          if (inUse)
+            Positioned.fill(
+              key: const ValueKey('in-use'),
+              child: IgnorePointer(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: theme.colorScheme.primary),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _ping(
@@ -450,13 +484,7 @@ class _UsedBeforeBadge extends ConsumerWidget {
     final t = ref.watch(translationsProvider).requireValue;
     final color = Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: faded ? _fadedAlpha : 1);
     final at = DateTime.fromMillisecondsSinceEpoch(lastUse);
-    final local = MaterialLocalizations.of(context);
-    // 14:05 on a device set to the 24-hour clock, which formatTimeOfDay alone does not follow
-    final time = local.formatTimeOfDay(
-      TimeOfDay.fromDateTime(at),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-    );
-    final when = '${local.formatShortDate(at)} $time';
+    final when = shortDateTime(context, at);
     return Tooltip(
       message: '${t.pages.proxies.usedBefore} · $when',
       // the tooltip is also what a screen reader says
