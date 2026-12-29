@@ -379,7 +379,9 @@
         "adminPreferenceAskEachTime": "Demander à chaque fois",
         "adminPreferencePreferAdmin": "Toujours utiliser l’autorisation administrateur",
         "adminPreferencePreferNoAdmin": "Toujours continuer sans autorisation administrateur",
-        "adminPreferenceReset": "Demander à chaque fois l’autorisation administrateur"
+        "adminPreferenceReset": "Demander à chaque fois l’autorisation administrateur",
+        "chainAppSetting": "Réglage de l’app ($value)",
+        "chainProfileDefault": "Valeur par défaut du profil ($value)"
       },
       "filter": {
         "keepNames": "Seulement les noms correspondants",
@@ -465,6 +467,7 @@
         "alwaysOnVpn": "VPN toujours activé",
         "actionAtClosing": "À la fermeture de la fenêtre",
         "autoStart": "Lancer au démarrage",
+        "autoStartMsg": "Se reconnecte s’il était connecté quand vous avez quitté l’app",
         "silentStart": "Démarrer réduit",
         "ignoreBatteryOptimizations": "Désactiver l'optimisation de la batterie",
         "ignoreBatteryOptimizationsMsg": "Supprimer les restrictions pour une performance VPN optimale",
@@ -803,7 +806,8 @@
             "msg": "Ajoute un bouclier supplémentaire pour garder vos données privées, même si votre profil principal n'est pas fiable"
           },
           "mainProfile": {
-            "title": "Profil principal"
+            "title": "Profil principal",
+            "ownChain": "Ce profil a son propre réglage"
           },
           "unblocker": {
             "title": "Débloqueur",

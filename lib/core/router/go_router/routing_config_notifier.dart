@@ -74,7 +74,11 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
     if (isMobileBreakpoint == true) {
       showProfilesAction = false;
     } else {
-      showProfilesAction = ref.watch(hasAnyProfileProvider).value ?? false;
+      final hasAnyProfile = ref.watch(hasAnyProfileProvider);
+      // other routes than the first ones close every dialog, such as the one that asks about the link the
+      // app was opened with: so the first ones wait until it is known which they are
+      if (!hasAnyProfile.hasValue && !hasAnyProfile.hasError) return loadingConfig;
+      showProfilesAction = hasAnyProfile.value ?? false;
     }
     if (isMobileBreakpoint == null) return loadingConfig;
     return RoutingConfig(
@@ -95,11 +99,11 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
 
         if (!ref.read(Preferences.introCompleted)) {
           // Intro is not completed
-          return url != null ? '/intro?url=$url' : '/intro';
+          return url != null ? '/intro?url=${Uri.encodeComponent(url)}' : '/intro';
         } else if (state.matchedLocation == '/intro') {
           // Intro is completed
           // Current page in '/intro'
-          if (url != null && Uri.parse(url).host == 'import') {
+          if (url != null && LinkParser.isImport(url)) {
             WidgetsBinding.instance.addPostFrameCallback(
               (_) =>
                   ref.read(bottomSheetsNotifierProvider.notifier).showAddProfile(url: url, triggeredByDeepLink: true),
@@ -109,7 +113,7 @@ class RoutingConfigNotifier extends _$RoutingConfigNotifier {
         } else if (url != null && isHomeWidgetLink(Uri.parse(url))) {
           // A tap on a home screen widget
           return homeWidgetLinkLocation(ref, Uri.parse(url));
-        } else if (url != null && Uri.parse(url).host == 'import') {
+        } else if (url != null && LinkParser.isImport(url)) {
           // Auto import profile from url
           WidgetsBinding.instance.addPostFrameCallback(
             (_) => ref.read(bottomSheetsNotifierProvider.notifier).showAddProfile(url: url, triggeredByDeepLink: true),

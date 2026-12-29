@@ -457,7 +457,10 @@
         "publicKeyFingerprint": "اثر انگشت SHA-256 کلید عمومی",
         "trust": "اعتماد",
         "saved": "ذخیره شد، در حال اتصال دوباره",
-        "saveFailed": "ذخیره در پروفایل ممکن نشد"
+        "saveFailed": "ذخیره در پروفایل ممکن نشد",
+        "challengeMsg": "برای ورود به «${name}» یک مرحلهٔ دیگر مانده است. پاسخ شما ذخیره نمی‌شود.",
+        "challengeAnswer": "کد",
+        "challengeFailed": "سرور دیگر منتظر این پاسخ نیست. برای امتحان دوباره، از نو وصل شوید."
       },
       "protection": {
         "fullMsg": "این پروفایل را ارائه‌دهنده رمز کرده است. می‌توانید با آن وصل شوید، ولی کانفیگ آن دیده، ویرایش یا هم‌رسانی نمی‌شود.",
@@ -671,7 +674,9 @@
         "adminPreferenceAskEachTime": "هر بار بپرس",
         "adminPreferencePreferAdmin": "همیشه از ادمین استفاده کن",
         "adminPreferencePreferNoAdmin": "همیشه بدون ادمین ادامه بده",
-        "adminPreferenceReset": "هر بار درباره مجوز ادمین بپرس"
+        "adminPreferenceReset": "هر بار درباره مجوز ادمین بپرس",
+        "chainAppSetting": "تنظیم برنامه ($value)",
+        "chainProfileDefault": "پیش‌فرض پروفایل ($value)"
       },
       "filter": {
         "keepNames": "فقط نام‌های منطبق",
@@ -958,6 +963,7 @@
         "alwaysOnVpn": "VPN همیشه روشن",
         "actionAtClosing": "هنگام بستن پنجره",
         "autoStart": "شروع هنگام ورود به سیستم",
+        "autoStartMsg": "اگر هنگام خروج از برنامه وصل بوده، دوباره وصل می‌شود",
         "silentStart": "شروع در حالت کمینه",
         "keepInDock": "ماندن در Dock",
         "keepInTaskbar": "ماندن در نوار وظیفه",
@@ -1429,7 +1435,8 @@
             "msg": "یک لایه حفاظتی اضافه برای خصوصی ماندن داده‌های شما، حتی اگر پروفایل اصلی قابل اعتماد نباشد"
           },
           "mainProfile": {
-            "title": "پروفایل اصلی"
+            "title": "پروفایل اصلی",
+            "ownChain": "این پروفایل تنظیم خودش را دارد"
           },
           "unblocker": {
             "title": "رفع مسدودیت",

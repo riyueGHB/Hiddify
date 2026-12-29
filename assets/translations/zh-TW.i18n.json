@@ -397,7 +397,9 @@
         "adminPreferenceAskEachTime": "每次詢問",
         "adminPreferencePreferAdmin": "一律使用管理員權限",
         "adminPreferencePreferNoAdmin": "一律不使用管理員權限繼續",
-        "adminPreferenceReset": "每次詢問是否使用管理員權限"
+        "adminPreferenceReset": "每次詢問是否使用管理員權限",
+        "chainAppSetting": "應用程式設定（$value）",
+        "chainProfileDefault": "設定檔預設（$value）"
       },
       "filter": {
         "keepNames": "僅保留相符的名稱",
@@ -490,6 +492,7 @@
         "alwaysOnVpn": "永遠開啟 VPN",
         "actionAtClosing": "關閉視窗時",
         "autoStart": "開機自啟",
+        "autoStartMsg": "如果結束時處於連線狀態，會自動重新連線",
         "silentStart": "靜默啟動",
         "ignoreBatteryOptimizations": "關閉電池最佳化",
         "ignoreBatteryOptimizationsMsg": "移除限制以獲得最佳 VPN 效能",
@@ -828,7 +831,8 @@
             "msg": "增加一個額外的防護層以保護您的數據隱私，即使您的主設定檔不可信"
           },
           "mainProfile": {
-            "title": "主設定檔"
+            "title": "主設定檔",
+            "ownChain": "此設定檔有自己的設定"
           },
           "unblocker": {
             "title": "解鎖器",

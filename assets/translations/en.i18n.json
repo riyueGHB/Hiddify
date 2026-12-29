@@ -457,7 +457,10 @@
         "publicKeyFingerprint": "SHA-256 fingerprint of the public key",
         "trust": "Trust",
         "saved": "Saved, reconnecting",
-        "saveFailed": "Could not save it in the profile"
+        "saveFailed": "Could not save it in the profile",
+        "challengeMsg": "“${name}” needs one more step to sign in. Your answer is not saved.",
+        "challengeAnswer": "Code",
+        "challengeFailed": "The server no longer waits for this answer. Reconnect to try again."
       },
       "protection": {
         "fullMsg": "This profile is encrypted by its provider. You can connect with it, but its config cannot be viewed, edited or shared.",
@@ -671,7 +674,9 @@
         "adminPreferenceAskEachTime": "Ask each time",
         "adminPreferencePreferAdmin": "Always use administrator permission",
         "adminPreferencePreferNoAdmin": "Always continue without administrator permission",
-        "adminPreferenceReset": "Ask each time about administrator permission"
+        "adminPreferenceReset": "Ask each time about administrator permission",
+        "chainAppSetting": "App setting ($value)",
+        "chainProfileDefault": "Profile default ($value)"
       },
       "filter": {
         "keepNames": "Only names matching",
@@ -958,6 +963,7 @@
         "alwaysOnVpn": "Always-on VPN",
         "actionAtClosing": "When closing the window",
         "autoStart": "Start at login",
+        "autoStartMsg": "Connects again if it was connected when you quit",
         "silentStart": "Start minimized",
         "keepInDock": "Keep in the Dock",
         "keepInTaskbar": "Keep in the taskbar",
@@ -1429,7 +1435,8 @@
             "msg": "Adds an extra shield to keep your data private, even if your main profile is untrusted"
           },
           "mainProfile": {
-            "title": "Main profile"
+            "title": "Main profile",
+            "ownChain": "This profile has its own setting"
           },
           "unblocker": {
             "title": "Unblocker",

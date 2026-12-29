@@ -95,6 +95,14 @@ is stored with `!` before it (`TunExcludedRange`). Tailscale's ranges are offere
 on ones go to the core as `route-exclude-address`, which ignores them behind the kill switch and on
 a Linux TUN without auto redirect.
 
+In router mode the page also has the "Start at login" switch of the General page (`AutoStartTile`): a
+device that serves a network has to come back by itself. At start the app connects again when it was
+connected as it quit (`ConnectionNotifier.restoreConnectionOnStartup`). Login here is the desktop's: a
+device nobody logs in to runs the core's command line as a service instead (hiddify-core
+`docs/router-mode.md`). In an AppImage the login entry starts the AppImage file, not the program in its
+temporary mount (`appImageExec`), and an old entry is rewritten once. An installed copy that another AppImage
+started, such as an editor, inherits `APPIMAGE`: it counts only for a program inside its `APPDIR` (`runningAppImage`).
+
 Under Apple's kill switch (`CoreInterface.killSwitchBySystem`: iOS, and macOS with a VPN profile) the
 System and Mixed TUN implementations cannot run. `TunImplementationTile` then offers only the other
 two and says why; a stored System or Mixed stays stored and comes back when the kill switch is off.
@@ -113,8 +121,11 @@ user just changed decides between the two ways below. A setting changed while di
 there, as on iOS such a start uses what the core was last sent. The reload sends all the options, so it is
 applied then too; when it changes the TUN the core refuses the hot reload and is restarted.
 
+Changes that come while one is applied (an options file sets many) are applied together after it. On Android
+App-based routing is followed too: its switch, its mode and its list restart the core, which reads them as it opens the TUN.
+
 - A change of `enable-tun`, `router-mode` or `network-bonding`: a full stop, wait for Disconnected (at most 15 s),
-  and start again.
+  and start again. The kill switch stays closed in between, unless the new mode has none.
 - Anything else: `ConnectionNotifier.reconnect` → `HiddifyCoreService.reload`, a hot reload, with a
   restart when the core cannot hot-reload it. In the iOS VPN, which has 50 MB, that is also the case for
   another profile and for one of 128 KB or more, unless neither the profile nor the settings changed: a
@@ -164,6 +175,25 @@ applied then too; when it changes the TUN the core refuses the hot reload and is
 - The LAN sharing guard (allowed devices, trusted Wi-Fi networks) is checked by the core for each
   connection on the shared ports: a change of network needs no reconnect. The Wi-Fi network is
   known on Windows and Linux only, so the setting shows there only ([desktop control](desktop-control.md)).
+
+## A chain per subscription
+
+A profile can have its own chain, over the settings' one (`ConfigOptions.chainStatus`):
+
+- what the user chose in its details (`ProfileChainSection`, saved as `UserOverride.chain`): off, extra
+  security or the unblocker;
+- while they chose nothing, the extra security mode it asks for (`ProfileParser.askedExtraSecurity`: the
+  `extra-security` header, or the mode a free profile was added with). A subscription can not ask for the
+  unblocker or for off.
+
+`ProfileParser.profileOverride` sends it to the core as `chain-status`. A chain the user chose takes its mode
+(WARP, Psiphon, a profile) and that mode's options from the settings.
+
+`activeChainProvider` is the chain the active profile runs with. Everything that shows or acts on the chain (the
+quick settings, the chain page, the home card and its ping, the widgets) reads it, not `ConfigOptions.chainStatus`.
+`ChainSwitch` changes the chain: in the profile when it has its own, and connects again once the new mode is saved too; otherwise in the settings.
+The chain page says so when the active profile has its own. The terms of WARP and Psiphon are asked for as the
+choice is made (`askChainTerms`), and again at connect while they are not agreed to.
 
 ## Chain hop from another subscription
 

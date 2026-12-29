@@ -457,7 +457,10 @@
         "publicKeyFingerprint": "公钥的 SHA-256 指纹",
         "trust": "信任",
         "saved": "已保存，正在重新连接",
-        "saveFailed": "无法保存到配置文件中"
+        "saveFailed": "无法保存到配置文件中",
+        "challengeMsg": "登录“${name}”还需要一步。您的回答不会被保存。",
+        "challengeAnswer": "验证码",
+        "challengeFailed": "服务器已不再等待此回答。请重新连接后再试。"
       },
       "protection": {
         "fullMsg": "此配置文件已由服务商加密。你可以用它连接，但无法查看、编辑或分享其配置。",
@@ -671,7 +674,9 @@
         "adminPreferenceAskEachTime": "每次询问",
         "adminPreferencePreferAdmin": "始终使用管理员权限",
         "adminPreferencePreferNoAdmin": "始终不使用管理员权限继续",
-        "adminPreferenceReset": "每次询问是否使用管理员权限"
+        "adminPreferenceReset": "每次询问是否使用管理员权限",
+        "chainAppSetting": "应用设置（$value）",
+        "chainProfileDefault": "配置默认（$value）"
       },
       "filter": {
         "keepNames": "仅保留匹配的名称",
@@ -958,6 +963,7 @@
         "alwaysOnVpn": "始终开启 VPN",
         "actionAtClosing": "关闭窗口时",
         "autoStart": "开机自启",
+        "autoStartMsg": "如果退出时处于连接状态，会自动重新连接",
         "silentStart": "静默启动",
         "keepInDock": "在 Dock 中保留",
         "keepInTaskbar": "在任务栏中保留",
@@ -1428,7 +1434,8 @@
             "msg": "增加一个额外的防护层以保护您的数据隐私，即使您的主配置文件不可信"
           },
           "mainProfile": {
-            "title": "主配置"
+            "title": "主配置",
+            "ownChain": "此配置有自己的设置"
           },
           "unblocker": {
             "title": "解锁器",

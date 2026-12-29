@@ -26,7 +26,7 @@ connected.
 ## Adding
 
 Every way in ends in `AddProfileNotifier.addClipboard(raw)`: the paste button, a file, a QR code,
-a deep link (`hiddify://import/…`, after a confirmation dialog that names the host), and the import
+a deep link (`hiddify://import/…`, after a confirmation dialog that names the host; opening the same link again asks again), and the import
 from another device on the local network (below). The manual form calls `addManual`; its name field
 is optional (`AddProfileManual`): left empty, the name comes from the subscription as for a pasted
 link (`ProfileParser.parse`: `profile-title`, `content-disposition`, the link's `#fragment`, the last
@@ -76,15 +76,17 @@ not send. Any browser on the network can also open the address and send through 
 3. Headers are read from the HTTP response and from `#key: value` lines at the top of the body
    (`populateHeaders`, only `allowedProfileHeaders`). They give the name (`profile-title`, …),
    `subscription-userinfo` (traffic and expiry), `profile-update-interval` (hours, 1–8760) and
-   profile overrides (`fragment`, `keep-top`, `extra-security`, `block-quic`).
-4. `validateConfig`: sends the options with this profile's overrides (`changeOptions`), then asks
-   the core to `Parse` the temporary file. **The core writes `configs/<id>.json`.** A parse error
+   profile overrides (`fragment`, `keep-top`, `extra-security`, `block-quic`). The user's own choice of extra
+   security, the unblocker or neither for the profile wins over `extra-security` (see
+   [settings.md](settings.md), "A chain per subscription").
+4. `validateConfig`: `HiddifyCoreService.validateConfigByPath` sends the options with this profile's
+   overrides, asks the core to `Parse` the temporary file, and puts the connection's options back. **The core writes `configs/<id>.json`.** A parse error
    becomes `ProfileFailure.invalidConfig`, shown with what was received. A config without a proxy server
    is such an error too, so an update that came empty leaves the stored config as it was.
    Share links, Clash proxies and Xray outbounds the core can not read next to others it can are left out of
    the profile, and so is a Clash proxy that connects through one of them: `Parse` tells how many, why the
-   first (`skipped_links`, `skipped_reason`), and the number and reason of each, up to 200 (`skipped`; the
-   number counts the configs, not the lines of the file, and is 0 when it is not known). `onSkipped` carries it
+   first (`skipped_links`, `skipped_reason`), and the number, name and reason of each, up to 200 (`skipped`; the
+   number counts the configs, not the lines of the file, and is 0 when it is not known; the name is not logged). `onSkipped` carries it
    to `AddProfileNotifier` and `UpdateProfileNotifier`, and the toast of an add or a single update says so,
    with a Details button that lists them (`SkippedLinksDialog`). A background or bulk update
    only logs it.
@@ -251,7 +253,11 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
   `with_openconnect`) is a core endpoint too. The core imports an `openconnect://user:pass@host:port?flavor=&group=&sni=&insecure=1#name`
   link. Its errors are in the words of OpenVPN's, so `OvpnPrompt` asks for the user name and password, or for trust; the fingerprint is of the
   certificate's **public key** (`TrustCertificateDialog.publicKey`), pinned as `tls.peer_fingerprint: "sha256:<hex>"`. What the server asks
-  beyond these (a one-time code, a browser) is only shown as the error of the proxy; the app cannot answer it yet.
+  beyond these (a one-time code, a group) is a form its login waits with, `OutboundInfo.authChallenge`: `OvpnPrompt` shows it
+  (`OvpnAnswerNeed`, `AuthChallengeDialog`) and gives the answer to that same login (`HiddifyCoreService.answerAuthChallenge`).
+  Nothing of it is saved and nothing reconnects, as a code works once; a wrong code comes back as a form with another id, which
+  is asked for again. A field may be left empty: the server says when it wants more. OpenVPN's challenges come the same way. A VPN
+  that a proxy goes through is in no group: the main list has it in `detours`, which `OvpnPrompt` reads too. A sign-in in a browser is only shown as the error of the proxy.
 - **Security step of the wizard:** only for a type whose `tls` has an `enabled` field. OpenVPN, OpenConnect and MASQUE are always in
   TLS of their own, and the core refuses `enabled` or `utls` there.
 - **IKEv2 links:** the core imports a `zedsecure://` link (the ZedSecure app's: base64url JSON with a name and one
@@ -262,8 +268,12 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
 
 - The app never parses proxy links. A profile that fails to import is a hiddify-core question
   (`Parse`), unless the download itself failed.
-- `validateConfig` changes the running core's options to the validated profile's. A later reconnect
-  puts the active profile's options back; two parses must not run at once.
+- The core has one set of options, which a parse, a start and a reload each read as they are asked for: the
+  options and the call that reads them go together, one pair at a time (`HiddifyCoreService._inOptionsOrder`).
+- A download can take a minute: an update saves only what it brought, never the name or the override as they
+  were before it (`_keepingChanges`). Adding a link that is a profile already changes its name and update
+  interval, and keeps the rest of the override (`_withGiven`). Saving a profile's page is no update:
+  `lastUpdate` of a subscription stays.
 - `getByUrl` matches the whole link, in any letter case: a link that is part of another profile's link is
   another profile. An update of a known profile goes by its id, never by its link.
 - The update interval is in hours in `UserOverride`, and in seconds in the database column.
