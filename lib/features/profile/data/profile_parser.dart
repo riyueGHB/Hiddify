@@ -75,6 +75,7 @@ class ProfileParser with InfraLogger {
     'extra-security',
     'unblocker',
     'keep-top',
+    'keep-top-max',
     'keep-top-quick',
     'keep-top-first-found',
     'keep-top-countries',
@@ -100,6 +101,36 @@ class ProfileParser with InfraLogger {
     'drop-insecure',
     'drop-duplicates',
   ];
+
+  /// The core's keys of what a chain hop runs of its profile (hiddify-core config.ChainProfileFilter).
+  static const hopFilterKeys = [
+    'keep-top',
+    'keep-top-max',
+    'keep-top-quick',
+    'keep-top-first-found',
+    'keep-top-countries',
+    'keep-top-same-country',
+    'keep-top-protocols',
+    'keep-top-transports',
+    'keep-top-security',
+    'keep-top-max-ping',
+    'keep-top-pinned',
+    'keep-tags',
+    ...filterKeys,
+  ];
+
+  /// [hopFilter] as the core takes it, read as a main profile's is: the subscription's `keep-top` counts
+  /// until the user chose.
+  static Map<String, dynamic> hopFilter({
+    required Map<String, dynamic>? populatedHeaders,
+    required UserOverride? hopFilter,
+  }) {
+    final all = jsonDecode(profileOverride(populatedHeaders: populatedHeaders, userOverride: hopFilter)) as Map;
+    return {
+      for (final key in hopFilterKeys)
+        if (all.containsKey(key)) key: all[key],
+    };
+  }
 
   /// The core's keys for the profile's filter in [userOverride] (hiddify-core config.FilteredProxies):
   /// only the rules that are set, the name patterns without blank ones.
@@ -800,6 +831,7 @@ class ProfileParser with InfraLogger {
     final keepTopInput = headers.remove('keep-top')?.toString();
     final blockQuicInput = headers.remove('block-quic')?.toString();
     // the user's choices only, never a subscription's
+    headers.remove('keep-top-max');
     headers.remove('keep-top-quick');
     headers.remove('keep-top-first-found');
     headers.remove('keep-top-countries');
@@ -852,6 +884,10 @@ class ProfileParser with InfraLogger {
 
     // keep-top: the user's choice, else the subscription's, else the fastest few; -1 runs every proxy
     headers['keep-top'] = userOverride?.keepTop ?? keepTopHeader(keepTopInput) ?? keepTopDefault;
+    // keep-top-max: of the working ones (keep-top -2), no more than this many run
+    if (userOverride?.keepTopMax case final most? when most > 0) {
+      headers['keep-top-max'] = most;
+    }
     // keep-top-quick: picks the fastest without testing every proxy, unless the user turned it off
     if (userOverride?.keepTopQuick ?? true) {
       headers['keep-top-quick'] = true;

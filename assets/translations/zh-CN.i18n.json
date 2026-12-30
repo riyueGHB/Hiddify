@@ -137,6 +137,7 @@
       "sort": "排序代理",
       "filter": {
         "title": "筛选代理",
+        "hopNote": "仅当“$hop”使用“$profile”中的代理时生效。",
         "subtitle": "仅运行匹配的代理，较慢的代理休眠。",
         "maxPing": "最高延迟 (ms)",
         "currentPing": "当前代理：$ping ms",
@@ -249,6 +250,7 @@
         "untested": "待测试…",
         "modeTop": "最快的 $keep 个",
         "modeWorking": "仅可用的",
+        "modeWorkingMax": "可用的 · 最多 $n 个",
         "modeChosen": "您的选择",
         "onlyAnswer": "最快的 $keep 个 · 仅 $n 个有响应",
         "working": "可用",
@@ -431,6 +433,12 @@
         "clipboardNoText": "请先复制链接或配置",
         "clipboardEmpty": "请先复制链接、配置或二维码图片",
         "fileEmpty": "此文件中没有配置或二维码"
+      },
+      "severalLinks": {
+        "title": "添加 ${n} 个配置文件？",
+        "message": "文本中包含指向以下地址的链接：\n${hosts}",
+        "all": "全部添加",
+        "one": "仅第一个"
       },
       "duplicate": {
         "title": "配置文件已存在",
@@ -768,6 +776,7 @@
       "addManuallyHint": "选择一种协议并填写服务器",
       "importEmpty": "未找到代理链接。",
       "importFailed": "无法读取链接：$error",
+      "deviceFields": "不会使用此设备的文件和网络接口：${fields}。请将证书和密钥直接写入配置。",
       "importProtected": "受保护的配置文件不能添加到另一个配置文件。",
       "imported(plural, param=count)": {
         "one": "已添加 $count 个代理",
@@ -984,6 +993,8 @@
         "keepInDock": "在 Dock 中保留",
         "keepInTaskbar": "在任务栏中保留",
         "keepInDockMsg": "窗口隐藏时图标仍会保留；点击图标可打开窗口",
+        "trayModeLetter": "在托盘图标上显示模式",
+        "trayModeLetterMsg": "连接后，用一个小字母表示模式：V 为 VPN，P 为代理，S 为系统代理，R 为路由器",
         "ignoreBatteryOptimizations": "关闭电池优化",
         "ignoreBatteryOptimizationsMsg": "移除限制以获得最佳 VPN 性能",
         "memoryLimit": "内存限制",
@@ -2479,6 +2490,7 @@
       "keepingAnswering": "只运行有响应的",
       "answering": "有响应",
       "everyOne": "全部",
+      "keepingFirst": "最先可用的 $n 个运行,其余暂停",
       "quick": "快速测试",
       "quickHint": "找到最快的就停止",
       "quickHelp": "它是做什么的？",

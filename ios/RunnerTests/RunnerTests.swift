@@ -3,6 +3,27 @@ import XCTest
 
 @testable import Hiddify
 
+/// Which stops turn On-Demand off and stop the tunnel.
+class VPNStopTests: XCTestCase {
+
+  func testCleanupAfterTheTunnelEndedKeepsOnDemand() {
+    let cleanup = VPNStop(arguments: ["byUser": NSNumber(value: false)])
+    XCTAssertFalse(cleanup.shouldStop(status: .disconnected))
+  }
+
+  func testAStopByTheUserAlwaysStops() {
+    XCTAssertTrue(VPNStop(arguments: ["byUser": true]).shouldStop(status: .disconnected))
+    XCTAssertTrue(VPNStop(arguments: nil).shouldStop(status: .disconnected))
+  }
+
+  func testCleanupOfALiveTunnelStopsIt() {
+    let cleanup = VPNStop(arguments: ["byUser": false])
+    for status in [NEVPNStatus.connecting, .connected, .reasserting, .disconnecting] {
+      XCTAssertTrue(cleanup.shouldStop(status: status))
+    }
+  }
+}
+
 /// The home screen widget's Hi button: its tap ends with what the tunnel came to, as iOS redraws the
 /// widget for free only then.
 class WidgetVPNTests: XCTestCase {
@@ -157,5 +178,23 @@ class WidgetTapTests: XCTestCase {
     XCTAssertEqual(shown, snapshot("on", holdToStop: true))
     XCTAssertFalse(shown.tap(armed: true))
     XCTAssertEqual(shown.status, "disconnecting")
+  }
+}
+
+/// Whether the tunnel starts its core from the last request or waits for the app's Start.
+class TunnelStartTests: XCTestCase {
+
+  func testStartsWithoutTheAppRestoreTheLastRequest() {
+    XCTAssertEqual(TunnelStart(options: nil), .system)
+    XCTAssertEqual(TunnelStart(options: [:]), .system)
+  }
+
+  /// iOS passes options of its own in an On-Demand start.
+  func testAnOnDemandStartRestoresTheLastRequest() {
+    XCTAssertEqual(TunnelStart(options: ["is-on-demand": NSNumber(value: 1)]), .system)
+  }
+
+  func testTheAppStartsTheCoreItself() {
+    XCTAssertEqual(TunnelStart(options: [TunnelStart.portOption: NSNumber(value: 17079)]), .app)
   }
 }

@@ -65,6 +65,11 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   crash again in the background, over and over. The VPN stays stopped (with the kill switch on, the
   block comes back) and the crash is offered when the app opens. Below Android 11 there is no exit
   reason, so a restart always starts the core.
+- A stop keeps the service in the foreground until the core is closed: the notification says
+  "Disconnecting…" (`ServiceNotification.stopping`) and goes last, with the service. Out of the foreground
+  but not stopped yet, the process counts as a background service, and MIUI's memory cleaner ended it in
+  the middle of the stop (#3160). A stop by the user is also written to the disk first of all
+  (`Settings.startedByUser`): the restart above, and the one after a reboot (`bg/BootReceiver.kt`), go by it.
 - The status goes from `BoxService` through AIDL (`IServiceCallback`) to `MainActivity` and the event
   channels. Alerts cross AIDL as enum ordinals: never reorder `constant/Alert.kt`.
 - Per-app proxy: `VPNService` reads the `per_app_proxy_*` preferences itself.
@@ -139,8 +144,9 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   `ios/Base.xcconfig`.
 - `ScreenStateObserver` runs its display-on callback under the observer lock and does nothing after
   `stop()`.
-- The extension starts its own core when iOS starts it (On-Demand, Settings, the widget); otherwise
-  it waits for the app's `Start`.
+- The extension starts its own core from the last request when iOS starts it (On-Demand, Settings, the
+  widget); otherwise it waits for the app's `Start`. `TunnelStart` tells them apart by the port option only
+  the app passes: iOS passes options of its own in an On-Demand start (`is-on-demand`).
 - `WidgetVPN` (`ios/Shared/WidgetIntents.swift`) starts and stops the saved VPN profile without the app's
   screen: for the home screen widget's Hi button (`ToggleVPNIntent`, iOS 17) and the Control Center toggle
   `HiddifyControl` (`SetVPNIntent`, iOS 18). iOS runs both intents in the app's process, in the background
@@ -204,6 +210,11 @@ Makefile passes the SDK that Flutter wrote in `android/local.properties` (`sdk.d
   app last saved. A new ping can show up to a quarter of an hour late, later when iOS puts the look off. The
   4x2 leaves an active chain to the badge on the Hi button.
 - `VPNManager` owns the VPN profile: the kill switch is `includeAllNetworks`, always-on is On-Demand.
+- The user's stop always turns On-Demand off. The app's own stop (`byUser: false`: a clean-up, or the one before each
+  connect) turns it off for a live tunnel, which iOS would start again at once, and leaves it on when the tunnel is
+  already down. iOS can then bring the tunnel up, with the last profile, just before a connect: `VPNManager.connect`
+  turns On-Demand off and ends that tunnel before it starts its own, and turns On-Demand on again only after that
+  start, or iOS could start the tunnel first once more.
 - `VPNManager` throws what goes wrong, and `MethodHandler` answers the app with its code: `VPN_PERMISSION` (the user, or a
   restriction, did not let the app add its VPN profile), `SETUP_CONNECTION` or `RESET`. `CoreInterfaceMobile` shows
   it as the reason that the core stopped. "Reset VPN profile" waits until iOS removed the profile, so a connect
@@ -340,6 +351,12 @@ the submodule with `make build-ios-libs`.
   screen QR. fastforge's .deb and .rpm configs have no Recommends, so the packages do not pull it in;
   without a Screenshot backend the screen QR reads the whole X11 screen itself (`LinuxScreenCapture`);
   on Wayland it needs the portal.
+- Linux: `use_software_renderer_without_opengl` (`linux/my_application.cc`) tries GTK's OpenGL before
+  Flutter starts and picks the software renderer when there is none. GTK leaves desktop OpenGL bound to the
+  thread (`eglBindAPI`), while Flutter makes its contexts there expecting EGL's default, OpenGL ES, so the
+  check binds OpenGL ES again. Any GTK OpenGL call added before `fl_view_new` must do the same: without it
+  the app can abort on Wayland at its first frame (`No provider of eglWaitSyncKHR found`, #3170).
+  `FLUTTER_LINUX_RENDERER=opengl` or `software` skips the check.
 
 ## Desktop window: tray, Dock and taskbar
 
@@ -351,6 +368,15 @@ the submodule with `make build-ios-libs`.
   it reopens the window (`AppDelegate.applicationShouldHandleReopen`). Windows and Linux minimize
   instead of hiding, since a hidden window has no taskbar button; `show` restores a minimized
   window and `showOrHide` treats a minimized window as hidden.
+- `DesktopStatusBadge` tells the connection's status by the color of the Dock icon or taskbar button,
+  the same as the tray icon's (`DesktopBadgeStatus`, see [desktop-control.md](desktop-control.md)).
+  macOS recolors the app icon's own pixels (`macos/Runner/DesktopStatusBadge.swift`). Windows
+  (`FlutterWindow::SetTaskbarStatus`) sets the window's icon to `app_icon_window.ico` or
+  `app_icon_<connected|pending|failed>.ico`, made by `tool/icons/main.go`. Linux has no way to.
+- Quitting (`WindowNotifier.exit`) disconnects and stops the core, which takes seconds when the VPN service
+  is slow. On Windows the window is hidden first. Not on Linux: Flutter aborts now and then when a window
+  is destroyed just after it was hidden. The hidden window gets another title (`exitingTitle`), so that a
+  copy started meanwhile does not bring it back: it waits for the old one to end and starts then (`windows/runner/main.cpp`, by the mutex `HiddifyMutex`).
 - The app does not pin itself. Windows forbids it, and macOS and most Linux desktops have no
   supported way; the user pins with the system's own menu.
 

@@ -5,7 +5,6 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hiddify/core/localization/translations.dart';
-import 'package:hiddify/features/profile/notifier/active_profile_notifier.dart';
 import 'package:hiddify/features/proxy/keep_top/country_names.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_tags_dialog.dart';
 import 'package:hiddify/features/proxy/keep_top/keep_top.dart';
@@ -83,8 +82,9 @@ class KeepTopFooter extends HookConsumerWidget {
       final timer = Timer(_retestWait, () => retest.value = const {});
       return timer.cancel;
     }, [retest.value]);
-    final profile = ref.watch(activeProfileProvider).value;
-    if (profile == null) return const SizedBox.shrink();
+    final shownFilter = ref.watch(shownFilterProvider);
+    if (shownFilter == null) return const SizedBox.shrink();
+    final (:profile, :hop) = shownFilter;
     final all = ref.watch(profileProxyListProvider(profile.id)).value ?? const <ProfileProxy>[];
     final protocols = profile.keepTopProtocols;
     final transports = profile.keepTopTransports;
@@ -117,7 +117,7 @@ class KeepTopFooter extends HookConsumerWidget {
       }
     }
 
-    void choose() => apply((notifier) => notifier.choose(profile));
+    void choose() => apply((notifier) => notifier.choose(profile, hop: hop));
 
     // the core goes through them a few at a time, and says while it does
     final picking = keeping && !chosen && this.picking;
@@ -145,7 +145,7 @@ class KeepTopFooter extends HookConsumerWidget {
         : wanted > 0 && keeping
         ? _Fact(icon: Icons.bolt_rounded, label: text.modeTop(keep: wanted), onTap: onTap)
         : answering
-        ? _Fact(icon: Icons.check_circle_outline_rounded, label: text.modeWorking, onTap: onTap)
+        ? _Fact(icon: Icons.check_circle_outline_rounded, label: workingModeText(t, profile), onTap: onTap)
         : _Fact(icon: Icons.all_inclusive_rounded, label: t.dialogs.keepTop.everyOne, onTap: onTap);
     // the regions keep the slower ones: proxies elsewhere answered faster
     final faster = chosen || picking ? 0 : fasterOutsideRegions(proxies, regions);
@@ -296,7 +296,7 @@ class KeepTopFooter extends HookConsumerWidget {
             Wrap(spacing: 8, runSpacing: 8, children: facts),
             if (faster > 0) ...[
               const Gap(12),
-              _FasterElsewhere(n: faster, onAnyRegion: enabled ? () => apply((notifier) => notifier.anyRegion(profile)) : null),
+              _FasterElsewhere(n: faster, onAnyRegion: enabled ? () => apply((notifier) => notifier.anyRegion(profile, hop: hop)) : null),
             ],
             if (paused > 0 && !picking) ...[
               const Gap(12),
@@ -585,7 +585,7 @@ class _Fact extends StatelessWidget {
 }
 
 /// The counts the keep top dialog offers, those below the profile's proxy count.
-const keepCounts = [3, 5, 10, 20, 50, 100];
+const keepCounts = [3, 5, 8, 10, 20, 50, 100];
 
 /// One count of "keep the fastest": a circle, filled in the accent when chosen.
 class KeepTopCountBubble extends StatelessWidget {

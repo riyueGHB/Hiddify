@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiddify/core/localization/translations.dart';
 import 'package:hiddify/core/preferences/preferences_provider.dart';
+import 'package:hiddify/features/chain/model/chain_enum.dart';
 import 'package:hiddify/features/connection/model/connection_status.dart';
 import 'package:hiddify/features/connection/notifier/connection_notifier.dart';
 import 'package:hiddify/features/profile/data/profile_parser.dart';
@@ -171,6 +172,16 @@ void main() {
     expect(_override(userOverride: const UserOverride(keepTop: 5)).containsKey('keep-top-transports'), isFalse);
     final sub = _override(headers: {'keep-top-protocols': 'vless', 'keep-top-transports': 'ws'});
     expect(sub.containsKey('keep-top-protocols') || sub.containsKey('keep-top-transports'), isFalse);
+  });
+
+  test("the core gets the most working proxies the user chose, never a subscription's", () {
+    const chosen = UserOverride(keepTop: keepTopAnswering, keepTopMax: 8);
+    final override = _override(userOverride: chosen);
+    expect((override['keep-top'], override['keep-top-max']), (keepTopAnswering, 8));
+    expect(UserOverride.fromStr(chosen.toStr())!.keepTopMax, 8);
+    expect(ProfileParser.hopFilter(populatedHeaders: null, hopFilter: chosen)['keep-top-max'], 8);
+    expect(_override(userOverride: const UserOverride(keepTop: 5)).containsKey('keep-top-max'), isFalse);
+    expect(_override(headers: {'keep-top-max': '8'}).containsKey('keep-top-max'), isFalse);
   });
 
   test("the core gets the ping limit and the security the user chose, never a subscription's", () {
@@ -657,6 +668,47 @@ void filterDialogTests() {
     expect((result?.keepTopQuick, result?.keepTopFirstFound), (false, true));
   });
 
+  testWidgets('"Working" goes with a number, or alone, in one row', (tester) async {
+    KeepTopCountBubble? chosen() => tester
+        .widgetList<KeepTopCountBubble>(find.byType(KeepTopCountBubble))
+        .where((bubble) => bubble.chosen)
+        .firstOrNull;
+    int running() => tester.widget<KeepTopCountPill>(find.byType(KeepTopCountPill)).running;
+    Future<void> tapCount(String count) async {
+      final bubble = find.widgetWithText(KeepTopCountBubble, count);
+      await tester.ensureVisible(bubble);
+      await tester.pumpAndSettle();
+      await tester.tap(bubble);
+      await tester.pumpAndSettle();
+    }
+
+    final result = await answer(tester, const UserOverride(keepTop: 3), () async {
+      expect(find.text('The 3 fastest stay awake, the others sleep'), findsOneWidget);
+      expect(find.text('8'), findsNothing, reason: 'the profile has 6');
+      await tap(tester, 'Working');
+      expect(find.text('The first 3 that work stay awake, the others sleep'), findsOneWidget);
+      await tapCount('3');
+      expect(chosen(), isNull, reason: 'a second tap takes the number away');
+      expect(find.text('Only working ones run'), findsOneWidget);
+      await tapCount('5');
+      expect((chosen()?.n, running()), (5, 5));
+    });
+    expect(result, const UserOverride(keepTop: keepTopAnswering, keepTopMax: 5));
+    // a limit set before stays, though the profile has fewer proxies now
+    const limited = UserOverride(keepTop: keepTopAnswering, keepTopMax: 8);
+    final untouched = await answer(tester, limited, () async {
+      expect(chosen()?.n, 8);
+      expect(find.text('Only working ones run'), findsOneWidget, reason: 'each of the 6 is tested');
+    });
+    expect(untouched, limited);
+    const five = UserOverride(keepTop: keepTopAnswering, keepTopMax: 5);
+    // without "Working" the number is the fastest so many, and "All" is alone
+    expect(await answer(tester, five, () => tap(tester, 'Working')), const UserOverride(keepTop: 5));
+    expect(await answer(tester, five, () => tap(tester, 'All')), const UserOverride(keepTop: -1));
+    final t = AppLocale.en.buildSync();
+    expect(keepTopSummary(t, _profile(userOverride: limited)), 'Working · up to 8');
+  });
+
   testWidgets('"Clear" takes the filter away and leaves the count', (tester) async {
     const start = UserOverride(keepTop: 3, keepTopMaxPing: 300, dropProtocols: ['vless'], dropInsecure: true);
     expect(await answer(tester, start, () => tap(tester, 'Clear')), const UserOverride(keepTop: 3));
@@ -710,10 +762,10 @@ class _KeepTop extends KeepTopNotifier {
   final woken = <String>[];
 
   @override
-  Future<void> wakeAll(String id) async => woken.add(id);
+  Future<void> wakeAll(String id, {ChainType? hop}) async => woken.add(id);
 
   @override
-  Future<void> restore(String id) async {}
+  Future<void> restore(String id, {ChainType? hop}) async {}
 }
 
 /// The picker's note on why the proxies have no ping (#3108).

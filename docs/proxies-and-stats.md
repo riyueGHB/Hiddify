@@ -36,7 +36,7 @@ hiddify-sing-box.
 
   `OutboundInfoFlag.flagCountries` chooses the countries and `proxyCountryFlag` draws them, on the
   proxies page, the home card and the proxy dialog.
-- The filled row is the user's pick. When that is an automatic mode, a thin border marks the proxies the
+- The filled row is the user's pick. When that is an automatic mode, a small blinking green dot on the flag marks the proxies the
   traffic goes through now (`proxiesInUse`, `ProxyTile.inUse`): the core names them for each group in
   `OutboundGroup.in_use`, one for `lowest`, up to three for `balance` as it spreads, and none for a strategy
   that chooses among all of them for each connection. `selected` is not enough: of a mode that spreads,
@@ -115,6 +115,17 @@ touched changed (a count from the subscription's header is not made the user's o
 `KeepTopNotifier.choose` saves it in one change and a connected profile reconnects (a hot reload);
 `KeepTopNotifier.edit` only returns it, for the profile page, which saves it with its Save button.
 
+**The filter of a chain hop.** While extra security or the unblocker takes its proxies from another profile, which
+of them run is a filter of its own, `UserOverride.hopFilter`, kept on that other profile: the same fields, for the hop
+alone. The profile's own filter does not count in the hop, and the main profile's does not either; until the user
+chose, it is as a filter never touched (the subscription's `keep-top`, else 5). It is set in the same `KeepTopDialog`,
+which then says whose it is (`hopNote`): from the proxies page while the hop's group is shown (`shownFilterProvider`
+tells which filter the button and the card are for), and from the chain settings, connected or not (`HopFilterTile`). In
+code the profile is then `ProfileEntity.asHop`, with a `hop` beside it, and must not be saved as it is:
+`KeepTopNotifier` writes the answer into `hopFilter`. `ChainHopFilters` gives it to the core as `profile.filter` of the hop
+(hiddify-core `config.ChainProfileFilter`), with the profile's config. A hop's proxies run under other tags than in
+their profile: `ProxiesOverviewNotifier.running(hop)` has them by the profile's.
+
 - How many: `keepTop`, or `keepTags` picked by hand (`KeepTagsDialog`). With picks by hand the ping,
   protocol, transport and region sections are hidden: the core does not look at them then. The picker
   runs every proxy of the active profile while it is open (`wakeAll`) and what is saved again after it
@@ -124,6 +135,10 @@ touched changed (a count from the subscription's header is not made the user's o
   hide some of them. For a profile that is not the active one the note says so, and its button makes it
   the active one and connects (`ConnectionNotifier.connectWith`): the core runs only the active
   profile's proxies, so no connection of another one brings these a ping.
+- "Working" (`keepTop` -2) goes with a number or alone. With a number (`keepTopMax`, sent as `keep-top-max`)
+  the core keeps the first so many that answer and stops the test there; in a profile with no more proxies
+  than that, every one that answers. A number alone is the fastest so many. A line under the title says what
+  the choice does. The hourly test still gives a place to a faster one.
 - Highest ping: `keepTopMaxPing`, sent as `keep-top-max-ping` (ms); the core sets sing-box
   `keep_top.max_delay`. A slower proxy rests like one that does not answer, and another takes its
   place. The limits offered are five steps around the ping of the proxy in use (`pingLimits`), fixed
