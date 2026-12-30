@@ -30,7 +30,7 @@ a deep link (`hiddify://import/…`, after a confirmation dialog that names the 
 from another device on the local network (below). The manual form calls `addManual`; its name field
 is optional (`AddProfileManual`): left empty, the name comes from the subscription as for a pasted
 link (`ProfileParser.parse`: `profile-title`, `content-disposition`, the link's `#fragment`, the last
-part of its path, else "Remote Profile").
+part of its path without the query, which may carry a token, or its host when it has no path, else "Remote Profile").
 
 ### Several links in one text
 
@@ -109,7 +109,11 @@ not send. Any browser on the network can also open the address and send through 
    [settings.md](settings.md), "A chain per subscription").
 4. `validateConfig`: `HiddifyCoreService.validateConfigByPath` sends the options with this profile's
    overrides, asks the core to `Parse` the temporary file, and puts the connection's options back. **The core writes `configs/<id>.json`.** A parse error
-   becomes `ProfileFailure.invalidConfig`, shown with what was received. A config without a proxy server
+   becomes `ProfileFailure.invalidConfig`, shown with what was received. A content locked with a password (the share dialog's
+   opening password; one locked for this device's HWID opens by itself) comes back with `need_password`: `askPassword`
+   asks the user (`PasswordDialog`) and the same download is read again with it. The password that opened it is kept in
+   `UserOverride.openingPassword`, and every later update sends it, also one nobody attends; when it no longer opens the
+   content, an update by hand asks again and the others fail. A config without a proxy server
    is such an error too, so an update that came empty leaves the stored config as it was.
    Share links, Clash proxies and Xray outbounds the core can not read next to others it can are left out of
    the profile, and so is a Clash proxy that connects through one of them: `Parse` tells how many, why the
@@ -290,7 +294,8 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
   `sstp-server` is hidden). The picker shows it once `assets/config_editor/config_schema.json` is regenerated.
 - **OpenConnect (AnyConnect):** `openconnect` (Cisco AnyConnect, ocserv, GlobalProtect, Fortinet, F5, Pulse, Juniper;
   `with_openconnect`) is a core endpoint too. The core imports an `openconnect://user:pass@host:port?flavor=&group=&sni=&insecure=1#name`
-  link. Its errors are in the words of OpenVPN's, so `OvpnPrompt` asks for the user name and password, or for trust; the fingerprint is of the
+  link, with `secret=` for an ocserv in camouflage (`camouflage_secret`, sent only to that server) and `bmtu=` for the MTU of the network
+  under it (`base_mtu`). Its errors are in the words of OpenVPN's, so `OvpnPrompt` asks for the user name and password, or for trust; the fingerprint is of the
   certificate's **public key** (`TrustCertificateDialog.publicKey`), pinned as `tls.peer_fingerprint: "sha256:<hex>"`. What the server asks
   beyond these (a one-time code, a group) is a form its login waits with, `OutboundInfo.authChallenge`: `OvpnPrompt` shows it
   (`OvpnAnswerNeed`, `AuthChallengeDialog`) and gives the answer to that same login (`HiddifyCoreService.answerAuthChallenge`).

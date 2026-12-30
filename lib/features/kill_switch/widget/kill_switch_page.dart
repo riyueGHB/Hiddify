@@ -74,7 +74,7 @@ class KillSwitchPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(k.title)),
       body: ListView(
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
         children: [
           _Hero(on: on),
           _Heading(k.how.title),
@@ -289,11 +289,12 @@ class _FittingLine extends StatelessWidget {
   const _FittingLine(this.text, {super.key});
   final String text;
 
-  static const _sizes = [16.0, 15.0, 14.0, 13.0, 12.0];
+  static const _sizes = [14.0, 13.0, 12.0];
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.titleMedium!;
+    // regular weight, as the page's other texts: bold and larger, it outweighed all of them
+    final style = Theme.of(context).textTheme.bodyMedium!;
     return LayoutBuilder(
       builder: (context, box) {
         bool fits(double size) {
