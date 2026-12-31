@@ -255,6 +255,9 @@ abstract class SingboxWarpScannerOption with _$SingboxWarpScannerOption {
     // empty: the tunnel's own ports and Cloudflare's ranges
     @Default(<int>[]) List<int> ports,
     @Default(<String>[]) List<String> cidrs,
+    // Cloudflare data centers by airport code: the only ones to use (empty: all), and those never used
+    @Default(<String>[]) List<String> colos,
+    @Default(<String>[]) List<String> excludeColos,
   }) = _SingboxWarpScannerOption;
 
   /// Null when it changes nothing, so the core keeps its own defaults.
@@ -472,8 +475,8 @@ abstract class SingboxTlsTricks with _$SingboxTlsTricks {
     required bool enablePadding,
     @OptionalRangeJsonConverter() required OptionalRange paddingSize,
     // an allowed SNI sent in a fake ClientHello before the real one (hiddify-core tls-tricks.spoof-sni);
-    // the core uses it only where it can send it: raw packets (administrator/root), or fake-ttl on Linux
-    // and Android
+    // the core uses it only where it can send it: raw packets (administrator/root), fake-ttl on Linux
+    // and Android, or embed on every system
     @Default("") String spoofSni,
     @Default("wrong-sequence") String spoofMethod,
     // the TTL of the fake with fake-ttl; 0 is the core's default

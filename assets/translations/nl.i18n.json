@@ -1447,6 +1447,7 @@
           "ttl": "TTL voor SNI-spoofing",
           "ttlDefault": "Standaard (8)",
           "fakeTtlInfo": "fake-ttl heeft geen rootrechten nodig. De nep-pakketten worden met een kleine TTL verstuurd, zodat ze de server nooit bereiken: stel de TTL lager in dan het aantal hops naar de server. Mislukken verbindingen, verlaag hem dan.",
+          "embedInfo": "embed heeft geen rootrechten nodig. Mislukken verbindingen, zet de SNI-spoofing dan uit.",
           "useFakeTtl": "Kies de fake-ttl-methode: die werkt hier zonder rootrechten. De andere methoden hebben root nodig, dus daarmee blijft de SNI-spoofing uit."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Te testen adressen",
             "concurrency": "Parallelle sondes",
             "ports": "Poorten",
-            "cidrs": "Bereiken"
+            "cidrs": "Bereiken",
+            "colos": "Alleen deze datacenters",
+            "excludeColos": "Uitgesloten datacenters",
+            "colosHint": "Luchthavencodes, zoals FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "Land",
       "tapToTest": "Tik om te testen",
       "error": "Waarom het mislukte",
+      "errors": "Fouten",
+      "fieldNotRead": "Kon niet worden gelezen en wordt dus niet gebruikt",
       "realityRejected": "De server heeft deze app niet geaccepteerd: de link is waarschijnlijk verouderd (de sleutel, short id of servernaam is gewijzigd). Haal de link opnieuw op bij je aanbieder en controleer of de datum en tijd van het apparaat kloppen.",
       "keepLoaded": "Proxy vastzetten",
       "keepLoadedBody": "Hij blijft geladen en getest naast de snelste, wat zijn ping ook is.",

@@ -1447,6 +1447,7 @@
           "ttl": "TTL de l’usurpation SNI",
           "ttlDefault": "Par défaut (8)",
           "fakeTtlInfo": "fake-ttl ne nécessite pas l’autorisation root. Le faux paquet est envoyé avec un petit TTL pour ne jamais atteindre le serveur : réglez le TTL en dessous du nombre de sauts jusqu’au serveur. Si les connexions échouent, diminuez-le.",
+          "embedInfo": "embed ne nécessite pas l’autorisation root. Si les connexions échouent, désactivez l’usurpation SNI.",
           "useFakeTtl": "Choisissez la méthode fake-ttl : elle fonctionne ici sans autorisation root. Les autres méthodes nécessitent root, donc avec elles l’usurpation SNI reste désactivée."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Adresses à sonder",
             "concurrency": "Sondes en parallèle",
             "ports": "Ports",
-            "cidrs": "Plages"
+            "cidrs": "Plages",
+            "colos": "Uniquement ces centres de données",
+            "excludeColos": "Centres de données exclus",
+            "colosHint": "Codes d’aéroport, comme FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "Pays",
       "tapToTest": "Touchez pour tester",
       "error": "Raison de l'échec",
+      "errors": "Erreurs",
+      "fieldNotRead": "Illisible, donc non utilisé",
       "realityRejected": "Le serveur n’a pas accepté cette appli : le lien est probablement obsolète (sa clé, son short id ou son nom de serveur a changé). Récupérez à nouveau le lien auprès de votre fournisseur, et vérifiez que la date et l’heure de l’appareil sont correctes.",
       "keepLoaded": "Épingler le proxy",
       "keepLoadedBody": "Il reste chargé et testé avec les plus rapides, quel que soit son ping.",

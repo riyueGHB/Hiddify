@@ -1447,6 +1447,7 @@
           "ttl": "SNI sahtekârlığı TTL'si",
           "ttlDefault": "Varsayılan (8)",
           "fakeTtlInfo": "fake-ttl root izni gerektirmez. Sahte paket küçük bir TTL ile gönderilir, bu yüzden sunucuya hiç ulaşmaz: TTL'yi sunucuya olan atlama sayısından düşük ayarlayın. Bağlantılar başarısız olursa düşürün.",
+          "embedInfo": "embed root izni gerektirmez. Bağlantılar başarısız olursa SNI sahtekârlığını kapatın.",
           "useFakeTtl": "fake-ttl yöntemini seçin: burada root izni olmadan çalışır. Diğer yöntemler root gerektirir, bu yüzden onlarla SNI sahtekârlığı kapalı kalır."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Yoklanacak adres sayısı",
             "concurrency": "Paralel yoklama",
             "ports": "Portlar",
-            "cidrs": "Aralıklar"
+            "cidrs": "Aralıklar",
+            "colos": "Yalnızca bu veri merkezleri",
+            "excludeColos": "Hariç tutulan veri merkezleri",
+            "colosHint": "Havalimanı kodları, örneğin FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "Ülke",
       "tapToTest": "Test için dokunun",
       "error": "Neden başarısız oldu",
+      "errors": "Hatalar",
+      "fieldNotRead": "Okunamadı, bu yüzden kullanılmıyor",
       "realityRejected": "Sunucu bu uygulamayı kabul etmedi: bağlantı büyük olasılıkla eski (anahtarı, short id'si veya sunucu adı değişti). Bağlantıyı sağlayıcınızdan yeniden alın ve cihazın tarih ile saatinin doğru olduğunu kontrol edin.",
       "keepLoaded": "Proxy'yi sabitle",
       "keepLoadedBody": "Pingi ne olursa olsun, en hızlıların yanında yüklü ve test edilmiş kalır.",

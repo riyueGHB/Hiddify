@@ -1441,6 +1441,7 @@
           "ttl": "SNI spoof TTL",
           "ttlDefault": "Default (8)",
           "fakeTtlInfo": "fake-ttl needs no root permission. The fake is sent with a small TTL so it never reaches the server: set the TTL lower than the number of hops to the server. If connections fail, lower it.",
+          "embedInfo": "embed needs no root permission. If connections fail, turn the SNI spoof off.",
           "useFakeTtl": "Choose the fake-ttl method: it works here without root permission. The other methods need root, so with them the SNI spoof stays off."
         }
       },
@@ -1530,7 +1531,10 @@
             "count": "Addresses to probe",
             "concurrency": "Parallel probes",
             "ports": "Ports",
-            "cidrs": "Ranges"
+            "cidrs": "Ranges",
+            "colos": "Only these data centers",
+            "excludeColos": "Excluded data centers",
+            "colosHint": "Airport codes, such as FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2263,6 +2267,8 @@
       "country": "Country",
       "tapToTest": "Tap to test",
       "error": "Why it failed",
+      "errors": "Errors",
+      "fieldNotRead": "Couldn’t be read, so it isn’t used",
       "realityRejected": "The server did not accept this app: the link is likely out of date (its key, short id or server name changed). Get the link again from your provider, and check that the device date and time are correct.",
       "keepLoaded": "Pin proxy",
       "keepLoadedBody": "It stays loaded and tested beside the fastest ones, whatever its ping.",

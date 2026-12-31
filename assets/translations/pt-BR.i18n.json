@@ -1447,6 +1447,7 @@
           "ttl": "TTL da falsificação de SNI",
           "ttlDefault": "Padrão (8)",
           "fakeTtlInfo": "O fake-ttl não precisa de permissão root. O falso é enviado com um TTL pequeno para nunca chegar ao servidor: defina o TTL menor que o número de saltos até o servidor. Se as conexões falharem, diminua-o.",
+          "embedInfo": "O embed não precisa de permissão root. Se as conexões falharem, desative a falsificação de SNI.",
           "useFakeTtl": "Escolha o método fake-ttl: ele funciona aqui sem permissão root. Os outros métodos precisam de root, então com eles a falsificação de SNI fica desativada."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Endereços a sondar",
             "concurrency": "Sondagens paralelas",
             "ports": "Portas",
-            "cidrs": "Intervalos"
+            "cidrs": "Intervalos",
+            "colos": "Somente estes data centers",
+            "excludeColos": "Data centers excluídos",
+            "colosHint": "Códigos de aeroporto, como FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "País",
       "tapToTest": "Toque para testar",
       "error": "Por que falhou",
+      "errors": "Erros",
+      "fieldNotRead": "Não foi possível ler, por isso não é usado",
       "realityRejected": "O servidor não aceitou este app: o link provavelmente está desatualizado (a chave, o short id ou o nome do servidor mudou). Obtenha o link de novo com seu provedor e confirme que a data e a hora do dispositivo estão corretas.",
       "keepLoaded": "Fixar proxy",
       "keepLoadedBody": "Ele continua carregado e testado junto com os mais rápidos, qualquer que seja o ping.",

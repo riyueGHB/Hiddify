@@ -1447,6 +1447,7 @@
           "ttl": "TTL für SNI-Spoofing",
           "ttlDefault": "Standard (8)",
           "fakeTtlInfo": "fake-ttl erfordert keine Root-Berechtigung. Die Fälschung wird mit einer kleinen TTL gesendet, damit sie den Server nie erreicht: Setzen Sie die TTL niedriger als die Anzahl der Hops bis zum Server. Wenn Verbindungen fehlschlagen, senken Sie sie.",
+          "embedInfo": "embed erfordert keine Root-Berechtigung. Wenn Verbindungen fehlschlagen, schalten Sie das SNI-Spoofing aus.",
           "useFakeTtl": "Wählen Sie die Methode fake-ttl: Sie funktioniert hier ohne Root-Berechtigung. Die anderen Methoden brauchen Root, daher bleibt SNI-Spoofing bei ihnen ausgeschaltet."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Zu testende Adressen",
             "concurrency": "Parallele Tests",
             "ports": "Ports",
-            "cidrs": "Bereiche"
+            "cidrs": "Bereiche",
+            "colos": "Nur diese Rechenzentren",
+            "excludeColos": "Ausgeschlossene Rechenzentren",
+            "colosHint": "Flughafencodes, z. B. FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "Land",
       "tapToTest": "Zum Testen tippen",
       "error": "Warum es fehlgeschlagen ist",
+      "errors": "Fehler",
+      "fieldNotRead": "Nicht lesbar, wird daher nicht verwendet",
       "realityRejected": "Der Server hat diese App nicht akzeptiert: Der Link ist wahrscheinlich veraltet (Schlüssel, Short-ID oder Servername wurden geändert). Holen Sie sich den Link erneut von Ihrem Anbieter und prüfen Sie, ob Datum und Uhrzeit des Geräts stimmen.",
       "keepLoaded": "Proxy anheften",
       "keepLoadedBody": "Er bleibt neben den schnellsten geladen und getestet, egal wie hoch sein Ping ist.",

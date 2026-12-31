@@ -1447,6 +1447,7 @@
           "ttl": "SNI 스푸핑 TTL",
           "ttlDefault": "기본값 (8)",
           "fakeTtlInfo": "fake-ttl은 root 권한이 필요 없습니다. 가짜 패킷을 작은 TTL로 보내 서버에 도달하지 않게 합니다. TTL을 서버까지의 홉 수보다 작게 설정하세요. 연결이 실패하면 값을 낮추세요.",
+          "embedInfo": "embed는 root 권한이 필요 없습니다. 연결이 실패하면 SNI 스푸핑을 끄세요.",
           "useFakeTtl": "fake-ttl 방식을 선택하세요. 여기서는 root 권한 없이 작동합니다. 다른 방식은 root 권한이 필요하므로 그 방식에서는 SNI 스푸핑이 꺼진 상태로 유지됩니다."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "탐색할 주소 수",
             "concurrency": "동시 탐색 수",
             "ports": "포트",
-            "cidrs": "범위"
+            "cidrs": "범위",
+            "colos": "이 데이터 센터만",
+            "excludeColos": "제외할 데이터 센터",
+            "colosHint": "공항 코드(예: FRA, AMS)"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "국가",
       "tapToTest": "탭하여 테스트",
       "error": "실패 이유",
+      "errors": "오류",
+      "fieldNotRead": "읽을 수 없어 사용하지 않습니다",
       "realityRejected": "서버가 이 앱을 받아들이지 않았습니다. 링크가 오래되었을 가능성이 높습니다(키, short id 또는 서버 이름이 변경됨). 제공자에게 링크를 다시 받고, 기기의 날짜와 시간이 올바른지 확인하세요.",
       "keepLoaded": "프록시 고정",
       "keepLoadedBody": "핑과 상관없이 가장 빠른 프록시와 함께 로드된 채 테스트됩니다.",

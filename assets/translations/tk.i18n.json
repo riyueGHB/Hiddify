@@ -1447,6 +1447,7 @@
           "ttl": "SNI spoof TTL",
           "ttlDefault": "Adaty (8)",
           "fakeTtlInfo": "fake-ttl üçin root rugsady gerek däl. Galp paket kiçi TTL bilen iberilýär, şonuň üçin ol serwere hiç haçan ýetmeýär: TTL-i serwere çenli böküşleriň sanyndan kiçi belläň. Baglanyşyk şowsuz bolsa, ony peseldiň.",
+          "embedInfo": "embed üçin root rugsady gerek däl. Baglanyşyk şowsuz bolsa, SNI spoof-y öçüriň.",
           "useFakeTtl": "fake-ttl usulyny saýlaň: ol bu ýerde root rugsadysyz işleýär. Beýleki usullara root gerek, şonuň üçin olar bilen SNI spoof öçük galýar."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Barlanjak salgylar",
             "concurrency": "Paralel barlaglar",
             "ports": "Portlar",
-            "cidrs": "Aralyklar"
+            "cidrs": "Aralyklar",
+            "colos": "Diňe şu maglumat merkezleri",
+            "excludeColos": "Aýrylan maglumat merkezleri",
+            "colosHint": "Aeroport kodlary, meselem FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "Ýurt",
       "tapToTest": "Barlamak üçin basyň",
       "error": "Näme üçin şowsuz boldy",
+      "errors": "Ýalňyşlyklar",
+      "fieldNotRead": "Okap bolmady, şonuň üçin ulanylmaýar",
       "realityRejected": "Serwer bu programmany kabul etmedi: baglanyşyk köne bolmagy mümkin (onuň açary, gysga id-si ýa-da serwer ady üýtgän). Baglanyşygy üpjün edijiňizden gaýtadan alyň we enjamyň senesiniň we wagtynyň dogrudygyny barlaň.",
       "keepLoaded": "Proksini berkit",
       "keepLoadedBody": "Pingi nähili bolsa-da, iň çaltlaryň ýanynda ýüklenen we barlanan bolup galýar.",

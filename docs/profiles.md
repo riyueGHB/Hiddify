@@ -44,7 +44,7 @@ text is decoded.
 - A link that is a profile already is updated, with no question: not one dialog for each.
 - `https://a.com/sub#My VPN https://t.me/channel` on one line may be one link whose name holds another, or two:
   `SeveralLinksDialog` asks (`LinkParser.nameMayHoldLink`).
-- Cancel ends the add: links that are not added yet are not (`addEach`'s `cancelled`).
+- Cancel ends the add, one typed by hand (`addManual`) too: links that are not added yet are not (`addEach`'s `cancelled`).
 - One that fails does not stop the others: a toast tells how many were added, and the place in the list and the host
   of the failed ones. When all fail, the first failure is shown.
 - More than `AddProfileNotifier.maxLinks` (20) add nothing, and an error says so: the text may be a stranger's.
@@ -126,7 +126,9 @@ not send. Any browser on the network can also open the address and send through 
    number counts the configs, not the lines of the file, and is 0 when it is not known; the name is not logged). `onSkipped` carries it
    to `AddProfileNotifier` and `UpdateProfileNotifier`, and the toast of an add or a single update says so,
    with a Details button that lists them (`SkippedLinksDialog`). A background or bulk update
-   only logs it.
+   only logs it. An optional field of a link that can not be read (`fm`, `dialMode`, ...) does not
+   leave the server out: it runs without the field, and the "Errors" of the proxy's details name it with the reason
+   (`OutboundInfo.field_errors`).
 5. `ProfileParser.withServerless` reads the stored config: when every outbound is `direct`, at least
    one is masked (`finalmask` or `tls_fragment`) and there is no endpoint, the profile gets the
    `serverless: true` header, and the profile tile shows a small "Serverless" mark (`ServerlessMark`);
@@ -178,7 +180,8 @@ in Explorer) take the same way, after a confirmation that lists their names
 ## Deleting
 
 `ProfilesNotifier.deleteProfile` removes the profile and its config file; deleting the active one disconnects and
-makes another one active. An unblocker or extra security hop that took its proxies from the deleted profile
+makes the one updated last active (`ProfileDao.deleteById` reads itself which one is active, as the user may choose
+another during the disconnect). A failure is shown in a dialog. An unblocker or extra security hop that took its proxies from the deleted profile
 (`ConfigOptions.unblockerProfileId`, `extraSecurityProfileId`) takes the active profile instead, read from the
 database, as `activeProfileProvider` may still have the deleted one. `ChainProfileNotifier` does the same for a hop
 with no profile, or one that is gone, whenever the active profile changes; `bootstrap.dart` keeps it listened to.
@@ -186,7 +189,8 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
 ## Updating
 
 - **By hand:** `UpdateProfileNotifier.updateProfile` → `upsertRemote(profile.url, profileId: profile.id)`; when the
-  profile is active, the connection is reloaded.
+  profile is active, the connection is reloaded. While a bulk update has the profile, the tap joins that one, which
+  then asks for what it needs and tells how it ended, as the user's own does.
 - **Automatically:** `ForegroundProfilesUpdateNotifier` looks every 15 minutes, only while the app is
   in the foreground. A remote profile is due when its update interval has passed since its last
   update; a profile without an interval is never updated on its own. Updates run one after another,

@@ -305,7 +305,8 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
       if (encodedBase64 == null) return false;
       return await importRules(encodedBase64);
     } catch (e, st) {
-      loggy.warning("error importing route rules from clipboard", e, st);
+      // the type alone: the text of the error quotes the input
+      loggy.warning("error importing route rules from clipboard: ${e.runtimeType}", null, st);
       ref.read(inAppNotificationControllerProvider).showErrorToast(t.common.msg.import.failure);
       return false;
     }
@@ -326,7 +327,8 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
       }
       return false;
     } catch (e, st) {
-      loggy.warning("error importing route rules from deep link", e, st);
+      // the type alone: the text of the error quotes the input
+      loggy.warning("error importing route rules from deep link: ${e.runtimeType}", null, st);
       ref.read(inAppNotificationControllerProvider).showErrorToast(t.common.msg.import.failure);
       return false;
     }
@@ -345,15 +347,7 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
   }
 
   /// The rules of an exported options file, its `route-rule`, in place of the ones here.
-  Future<void> importOptions(Map<String, dynamic> routeRule) async {
-    final RouteRule imported;
-    try {
-      imported = RouteRule()..mergeFromProto3Json(routeRule, ignoreUnknownFields: true);
-    } catch (e) {
-      // the type alone: a rule can name the user's sites
-      loggy.warning("routing rules not imported: ${e.runtimeType}");
-      return;
-    }
+  Future<void> importOptions(RouteRule imported) async {
     state = _withBuiltins(imported.rules);
     await _updateFile();
   }
@@ -388,7 +382,8 @@ class RulesNotifier extends _$RulesNotifier with AppLogger {
       ref.read(inAppNotificationControllerProvider).showSuccessToast(t.common.msg.import.success);
       return true;
     } catch (e, st) {
-      loggy.warning("error importing route rules from json file", e, st);
+      // the type alone: the text of the error quotes the input
+      loggy.warning("error importing route rules from json file: ${e.runtimeType}", null, st);
       ref.read(inAppNotificationControllerProvider).showErrorToast(t.common.msg.import.failure);
       return false;
     }

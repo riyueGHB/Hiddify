@@ -1447,6 +1447,7 @@
           "ttl": "TTL dello SNI spoof",
           "ttlDefault": "Predefinito (8)",
           "fakeTtlInfo": "fake-ttl non richiede l’autorizzazione root. Il pacchetto falso viene inviato con un TTL basso, così non raggiunge mai il server: imposta il TTL più basso del numero di hop fino al server. Se le connessioni falliscono, abbassalo.",
+          "embedInfo": "embed non richiede l’autorizzazione root. Se le connessioni falliscono, disattiva l’SNI spoof.",
           "useFakeTtl": "Scegli il metodo fake-ttl: qui funziona senza l’autorizzazione root. Gli altri metodi richiedono root, quindi con essi lo SNI spoof resta disattivato."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Indirizzi da sondare",
             "concurrency": "Sonde parallele",
             "ports": "Porte",
-            "cidrs": "Intervalli"
+            "cidrs": "Intervalli",
+            "colos": "Solo questi data center",
+            "excludeColos": "Data center esclusi",
+            "colosHint": "Codici aeroportuali, come FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "Paese",
       "tapToTest": "Tocca per testare",
       "error": "Perché non è riuscito",
+      "errors": "Errori",
+      "fieldNotRead": "Non leggibile, quindi non viene usato",
       "realityRejected": "Il server non ha accettato questa app: il link è probabilmente obsoleto (la sua chiave, short id o nome del server sono cambiati). Ottieni di nuovo il link dal tuo fornitore e controlla che data e ora del dispositivo siano corrette.",
       "keepLoaded": "Fissa proxy",
       "keepLoadedBody": "Resta caricato e testato insieme ai più veloci, qualunque sia il suo ping.",

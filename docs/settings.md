@@ -72,7 +72,9 @@ the sing-box config from it. App-only preferences (window, language, intro, …)
    pauses together (`fragment-max-delay` in the core, which the app does not set), or `1-1` to `1-5` for the first packets of a connection, `fragment-size`, `fragment-sleep`)
    and the mixed-case SNI go on every proxy with TLS over TCP, with or without a transport. QUIC proxies and
    VLESS REALITY are left out, and a fragment in a proxy's own link wins. The SNI spoof is left out of a
-   fragmented proxy. A subscription's `fragment` header always fragments the ClientHello alone.
+   fragmented proxy. Its methods (`ConfigOptions.tlsSpoofMethods`): `wrong-*` need administrator/root rights and are for
+   desktop systems only, `fake-ttl` needs none on Linux and Android, and `embed` (the fake is inside the real ClientHello)
+   needs none and is the only one iOS can send. Android always sends `fake-ttl` and iOS always `embed`, whatever is stored. A subscription's `fragment` header always fragments the ClientHello alone.
 
 ## Routing rules
 
@@ -143,7 +145,8 @@ user just changed decides between the two ways below. A setting changed while di
 there, as on iOS such a start uses what the core was last sent. The reload sends all the options, so it is
 applied then too; when it changes the TUN the core refuses the hot reload and is restarted.
 
-Changes that come while one is applied (an options file sets many) are applied together after it. On Android
+Changes that come while one is applied (an options file sets many) are applied together after it, also when that one
+failed; the failed one alone is not tried again. On Android
 App-based routing is followed too: its switch, its mode and its list restart the core, which reads them as it opens the TUN.
 
 - A change of `enable-tun`, `router-mode` or `network-bonding`: a full stop, wait for Disconnected (at most 15 s),
@@ -182,8 +185,11 @@ App-based routing is followed too: its switch, its mode and its list restart the
 - An options file is `SingboxConfigOption.toJson()` of the user's own options (`ownSingboxConfigOptions`,
   before the kill switch changes any), plus every key of the `preferences` map the core has no field for
   (`service-mode`, `github-proxy`, …). Import walks the `preferences` map, then takes the routing rules
-  (`RulesNotifier.importOptions`). A core option missing from `preferences` does not come back: the kill
-  switch's on purpose. Profiles, the app lists and the general settings (`Preferences`) are not in the file.
+  (`RulesNotifier.importOptions`). The routing policy is checked before anything is saved: a file whose
+  `route-rule`, `default-outbound`, `strict-proxy-filter` or `enable-fake-dns` has the wrong type or can not be
+  read is refused whole, so old rules never run with a new policy. Any other bad value skips its setting alone.
+  A core option missing from `preferences` does not come back: the kill switch's on purpose. Profiles, the app
+  lists and the general settings (`Preferences`) are not in the file.
 - Per-app proxy on Android does not go through the core: `VPNService` reads its preference lists.
 - An exported value is what the core gets, not always what is stored: a list kept as JSON text
   (`mapFrom: decodeStringList, mapTo: jsonEncode`) is a list there, `block-quic` a boolean.
@@ -221,6 +227,14 @@ quick settings, the chain page, the home card and its ping, the widgets) reads i
 `ChainSwitch` changes the chain: in the profile when it has its own, and connects again once the new mode is saved too; otherwise in the settings.
 The chain page says so when the active profile has its own. The terms of WARP and Psiphon are asked for as the
 choice is made (`askChainTerms`), and again at connect while they are not agreed to.
+
+## Data centers of the WARP scan
+
+The unblocker's WARP scanner (`WarpHopOptions`) has two lists of Cloudflare data centers, by airport code: the only
+ones to use (`colos`) and those to leave out (`excludeColos`). `parseColos` reads what the user typed. The app only
+passes them; the scanner in hiddify-sing-box asks each range of WARP addresses which data center it leads to
+(`hiddify/edgescan/h_colo.go`). They hold while the endpoint is `scan`. When every endpoint that answers is left out,
+WARP still connects, with the endpoint Cloudflare assigned.
 
 ## Chain hop from another subscription
 

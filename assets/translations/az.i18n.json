@@ -1447,6 +1447,7 @@
           "ttl": "SNI saxtalaşdırma TTL-i",
           "ttlDefault": "Standart (8)",
           "fakeTtlInfo": "fake-ttl root icazəsi tələb etmir. Saxta paket kiçik TTL ilə göndərilir ki, serverə çatmasın: TTL-i serverə qədər olan hop sayından aşağı təyin edin. Bağlantılar alınmasa, onu azaldın.",
+          "embedInfo": "embed root icazəsi tələb etmir. Bağlantılar alınmasa, SNI saxtalaşdırmasını söndürün.",
           "useFakeTtl": "fake-ttl üsulunu seçin: o, burada root icazəsi olmadan işləyir. Digər üsullar root tələb edir, onlarla SNI saxtalaşdırma söndürülmüş qalır."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Yoxlanılacaq ünvanlar",
             "concurrency": "Paralel yoxlamalar",
             "ports": "Portlar",
-            "cidrs": "Aralıqlar"
+            "cidrs": "Aralıqlar",
+            "colos": "Yalnız bu məlumat mərkəzləri",
+            "excludeColos": "İstisna edilən məlumat mərkəzləri",
+            "colosHint": "Hava limanı kodları, məsələn FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "Ölkə",
       "tapToTest": "Yoxlamaq üçün toxunun",
       "error": "Niyə alınmadı",
+      "errors": "Xətalar",
+      "fieldNotRead": "Oxuna bilmədi, ona görə istifadə olunmur",
       "realityRejected": "Server bu tətbiqi qəbul etmədi: keçid çox güman ki köhnəlib (açarı, short id-si və ya server adı dəyişib). Keçidi provayderinizdən yenidən alın və cihazın tarix və saatının düzgün olduğunu yoxlayın.",
       "keepLoaded": "Proksini sanc",
       "keepLoadedBody": "Pinqindən asılı olmayaraq ən sürətlilərin yanında yüklənmiş və yoxlanılmış qalır.",

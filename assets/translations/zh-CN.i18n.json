@@ -1441,6 +1441,7 @@
           "ttl": "SNI 欺骗 TTL",
           "ttlDefault": "默认（8）",
           "fakeTtlInfo": "fake-ttl 不需要 root 权限。伪造包会以较小的 TTL 发送，因此永远不会到达服务器：请把 TTL 设置得低于到服务器的跳数。如果连接失败，请把它调低。",
+          "embedInfo": "embed 不需要 root 权限。如果连接失败，请关闭 SNI 欺骗。",
           "useFakeTtl": "选择 fake-ttl 方法：它在这里无需 root 权限即可工作。其他方法需要 root，因此使用它们时 SNI 欺骗会保持关闭。"
         }
       },
@@ -1530,7 +1531,10 @@
             "count": "探测的地址数",
             "concurrency": "并行探测数",
             "ports": "端口",
-            "cidrs": "范围"
+            "cidrs": "范围",
+            "colos": "仅限这些数据中心",
+            "excludeColos": "排除的数据中心",
+            "colosHint": "机场代码，例如 FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2263,6 +2267,8 @@
       "country": "国家",
       "tapToTest": "点击测试",
       "error": "失败原因",
+      "errors": "错误",
+      "fieldNotRead": "无法读取，因此未使用",
       "realityRejected": "服务器不接受此应用：链接很可能已过期（其密钥、短 ID 或服务器名称已更改）。请向服务商重新获取链接，并检查设备的日期和时间是否正确。",
       "keepLoaded": "固定代理",
       "keepLoadedBody": "无论延迟多高，它都会和最快的代理一起保持加载并接受测试。",

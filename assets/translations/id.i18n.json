@@ -1447,6 +1447,7 @@
           "ttl": "TTL spoof SNI",
           "ttlDefault": "Default (8)",
           "fakeTtlInfo": "fake-ttl tidak memerlukan izin root. Paket palsu dikirim dengan TTL kecil agar tidak pernah sampai ke server: atur TTL lebih rendah daripada jumlah hop ke server. Jika koneksi gagal, turunkan nilainya.",
+          "embedInfo": "embed tidak memerlukan izin root. Jika koneksi gagal, matikan pemalsuan SNI.",
           "useFakeTtl": "Pilih metode fake-ttl: berfungsi di sini tanpa izin root. Metode lain memerlukan root, sehingga dengan metode itu spoof SNI tetap nonaktif."
         }
       },
@@ -1536,7 +1537,10 @@
             "count": "Alamat yang diuji",
             "concurrency": "Uji paralel",
             "ports": "Port",
-            "cidrs": "Rentang"
+            "cidrs": "Rentang",
+            "colos": "Hanya pusat data ini",
+            "excludeColos": "Pusat data yang dikecualikan",
+            "colosHint": "Kode bandara, seperti FRA, AMS"
           },
           "masque": {
             "title": "MASQUE",
@@ -2269,6 +2273,8 @@
       "country": "Negara",
       "tapToTest": "Ketuk untuk menguji",
       "error": "Penyebab kegagalan",
+      "errors": "Kesalahan",
+      "fieldNotRead": "Tidak dapat dibaca, jadi tidak digunakan",
       "realityRejected": "Server tidak menerima aplikasi ini: tautannya kemungkinan sudah usang (kunci, short id, atau nama servernya berubah). Dapatkan lagi tautannya dari penyedia Anda, dan pastikan tanggal serta waktu perangkat sudah benar.",
       "keepLoaded": "Sematkan proxy",
       "keepLoadedBody": "Proxy tetap dimuat dan diuji bersama yang tercepat, berapa pun pingnya.",
