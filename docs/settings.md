@@ -68,7 +68,8 @@ the sing-box config from it. App-only preferences (window, language, intro, …)
    device's differs, and runs again when the exit changes while its page is open. It works with the kill
    switch off too, and an imported options file never turns it on. The app never changes the time zone.
 10. `tls-tricks` (the TLS tricks page): the fragment (`enable-fragment`, with `fragment-packets`: `tlshello` for the
-   ClientHello alone or `1-1` to `1-5` for the first packets of a connection, `fragment-size`, `fragment-sleep`)
+   ClientHello alone, `sni` for its part up to the end of the server name, with the rest in one write and at most 150 ms of
+   pauses together (`fragment-max-delay` in the core, which the app does not set), or `1-1` to `1-5` for the first packets of a connection, `fragment-size`, `fragment-sleep`)
    and the mixed-case SNI go on every proxy with TLS over TCP, with or without a transport. QUIC proxies and
    VLESS REALITY are left out, and a fragment in a proxy's own link wins. The SNI spoof is left out of a
    fragmented proxy. A subscription's `fragment` header always fragments the ClientHello alone.
@@ -88,6 +89,23 @@ encrypted profile), those of the running core. Proxies that share a name are one
 matches the text before the first `§` without regard to case. The rules serve every profile, so a text
 can match nothing in the active one: its chip has a warning, and when none matches the core uses the
 main proxy, and the editor says so.
+
+`strict-proxy-filter` (off by default, `ConfigOptions.strictProxyFilter`, "Block rules without a matching proxy" on the
+routing page) blocks such a rule instead, also behind extra security, where no filter applies. A subscription cannot set it.
+
+A rule with a proxy filter can have a DNS server of its own (`RuleDnsField`, sent as `proxy_dns`): it alone looks up the
+rule's domains, through the rule's proxies, and the rule is blocked when there are none, whatever the switch says. The
+core refuses to start when it cannot hold: an address without an IP, no filter, no domain, any other condition,
+or Fake DNS. So the user never meets that refusal without its reason, `ruleDnsProblem` (`model/rule_dns.dart`) judges a rule as the core does:
+
+- the editor shows the reason under the field and does not save the rule;
+- the rule list shows it under a rule that came in another way (an import), and does not turn the rule on;
+- the DNS page does not turn Fake DNS on while an enabled rule has a DNS server, and names the rule;
+- a connect or reload checks the options as they are sent, as a profile may turn Fake DNS on, and fails with
+  `ConnectionFailure.ruleDns`, which names the rule and the reason.
+
+A change of the core's `appRouteRules.proxyDNS` needs the same change here. A rule that does not go through the proxy
+loses its DNS server when it is saved or read.
 
 ## Inbound page
 

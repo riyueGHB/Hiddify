@@ -40,6 +40,9 @@ abstract class SingboxConfigOption with _$SingboxConfigOption {
     /// Where the traffic no routing rule matches goes (`default-outbound`): the proxy, direct, or blocked.
     @Default(DefaultOutbound.proxy) DefaultOutbound defaultOutbound,
 
+    /// Blocks a rule whose proxy filter can not be applied, instead of the main proxy (`strict-proxy-filter`).
+    @Default(false) bool strictProxyFilter,
+
     /// Uses every network of the device at once: the core spreads the connections to the proxies over
     /// Wi-Fi, mobile data and Ethernet. `network-bonding` is the core's name for it.
     // ignore: invalid_annotation_target
@@ -106,6 +109,9 @@ abstract class SingboxConfigOption with _$SingboxConfigOption {
 
     /// The security of the proxies that run (`keep-top-security`); empty for any.
     @Default(<String>[]) List<String> keepTopSecurity,
+
+    /// The ports of the servers of the proxies that run (`keep-top-ports`); empty for any.
+    @Default(<int>[]) List<int> keepTopPorts,
 
     /// The ping limit keep top keeps proxies within, in milliseconds (`keep-top-max-ping`); 0 for none.
     @Default(0) int keepTopMaxPing,
@@ -458,7 +464,7 @@ abstract class SingboxTlsTricks with _$SingboxTlsTricks {
   @JsonSerializable(fieldRename: FieldRename.kebab)
   const factory SingboxTlsTricks({
     required bool enableFragment,
-    // "tlshello": only the ClientHello is fragmented; "1-3": the first to the third packet
+    // "tlshello": only the ClientHello is fragmented; "sni": only up to its server name; "1-3": the first to the third packet
     @Default("tlshello") String fragmentPackets,
     @OptionalRangeJsonConverter() required OptionalRange fragmentSize,
     @OptionalRangeJsonConverter() required OptionalRange fragmentSleep,

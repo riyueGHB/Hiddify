@@ -102,6 +102,10 @@ abstract class ConfigOptions {
     mapTo: (value) => value.key,
   );
 
+  /// Blocks the traffic of a rule whose proxy filter can not be applied (no proxy matches it, or extra security is
+  /// on), where it goes through the main proxy otherwise. The user's alone: a subscription can not set it.
+  static final strictProxyFilter = PreferencesNotifier.create<bool, bool>("strict-proxy-filter", false);
+
   /// Uses Wi-Fi, mobile data and Ethernet at once. Off by default: it spends mobile data while Wi-Fi
   /// is on. Android reads the key too (Settings.combineNetworks), to keep mobile data up.
   /// The key keeps its first name: it is in the users' settings, and the core reads it.
@@ -414,10 +418,14 @@ abstract class ConfigOptions {
 
   static final enableTlsFragment = PreferencesNotifier.create<bool, bool>("enable-tls-fragment", false);
 
+  /// What the fragment cuts: the whole ClientHello, only its part up to the end of the server name (the rest goes in
+  /// one write, and the pauses together are short: hiddify-core `fragment-max-delay`), or the first packets.
+  static const fragmentPacketChoices = ["tlshello", "sni", "1-1", "1-2", "1-3", "1-4", "1-5"];
+
   static final fragmentPackets = PreferencesNotifier.create<String, String>(
     "fragment-packets",
     "tlshello",
-    possibleValues: ["tlshello", "1-1", "1-2", "1-3", "1-4", "1-5"],
+    possibleValues: fragmentPacketChoices,
   );
 
   static final tlsFragmentSize = PreferencesNotifier.create<OptionalRange, String>(
@@ -751,6 +759,7 @@ abstract class ConfigOptions {
     "block-quic": blockQuic,
     "unowned-tun": unownedTun,
     "default-outbound": defaultOutbound,
+    "strict-proxy-filter": strictProxyFilter,
     "network-bonding": combineNetworks,
     "ipv6-mode": ipv6Mode,
     "remote-dns-address": remoteDnsAddress,
@@ -939,6 +948,7 @@ abstract class ConfigOptions {
       blockQuic: ref.watch(blockQuic),
       unownedTun: ref.watch(unownedTun),
       defaultOutbound: ref.watch(defaultOutbound),
+      strictProxyFilter: ref.watch(strictProxyFilter),
       combineNetworks: ref.watch(combineNetworks),
       ipv6Mode: ref.watch(ipv6Mode),
       remoteDnsAddress: ref.watch(remoteDnsAddress),
