@@ -382,6 +382,10 @@ class HiddifyCoreService with InfraLogger {
         ConfigEncryptRequest(content: utf8.encode(content), mode: mode, password: password),
       ));
 
+  /// The proxies of [content], a config, as share links. An encrypted config is refused, in the response.
+  Future<ExportLinksResponse> exportLinks(String content) =>
+      _onFront((c) => c.exportLinks(ExportLinksRequest(content: utf8.encode(content))));
+
   /// The user's GitHub proxy for a download. With [httpsOnly], for what the app then runs (its update and the
   /// SHA-256 that update is checked with), not one with an http address: anyone on the way could change both (#3211).
   String _githubMirror({required bool httpsOnly}) {
@@ -407,6 +411,7 @@ class HiddifyCoreService with InfraLogger {
   /// A subscription that comes with few proxies or none is asked for as [otherUserAgents] too, and the
   /// answer with the most is returned.
   /// With [httpsMirrorOnly] a GitHub proxy with an http address is not used ([_githubMirror]).
+  /// A server with the key [trustedKey] is taken whatever its certificate says (TrustedServers).
   Future<FetchUrlResponse> fetchUrl(
     String url, {
     required String userAgent,
@@ -415,6 +420,7 @@ class HiddifyCoreService with InfraLogger {
     List<String> otherUserAgents = const [],
     Future<void>? cancel,
     bool httpsMirrorOnly = false,
+    String trustedKey = '',
   }) => _whileTransferring(() async {
     final front = _front();
     // a cancel that comes while waiting for the core ends the wait: the core is not asked at all
@@ -433,6 +439,7 @@ class HiddifyCoreService with InfraLogger {
         githubProxy: _githubMirror(httpsOnly: httpsMirrorOnly),
         proxy: route.proxy,
         vpn: route.vpn,
+        trustedKey: trustedKey,
       ),
     );
     if (cancel != null) unawaited(cancel.then((_) => call.cancel()));
@@ -732,6 +739,7 @@ class HiddifyCoreService with InfraLogger {
       loggy.debug("stopping");
       // a start still waiting gives up, whoever manages the core
       _stopRequests.add(_stopRequests.value + 1);
+      await _keepPanelTraffic();
       // Mobile (and macOS) publish status via managedStatus from the platform VPN
       // service. Waiting on gRPC stop *before* the platform stop deadlocks: the
       // EventChannel only emits Stopped after MethodChannel stop runs (#2395).
@@ -1526,6 +1534,74 @@ class HiddifyCoreService with InfraLogger {
         loggy.debug("closing fg client in normal mode failed: $e");
       }
     }
+  }
+
+  /// The small panel's users, kept by the app's own core (hiddify-core v2/panel). A refused change
+  /// (a name or a password taken) throws a [GrpcError] with the reason.
+  Future<PanelUserList> panelUsers() => _onFront((c) => c.panelUsers(Empty()));
+
+  Future<PanelUserList> panelSaveUser(PanelUser user) => _onFront((c) => c.panelSaveUser(user));
+
+  Future<PanelUserList> panelDeleteUser(String id) => _onFront((c) => c.panelDeleteUser(PanelUserID(id: id)));
+
+  /// What the core that runs the connection says of the panel, with the traffic of every mode together: a VPN service
+  /// counts its own, and the app's core adds that to the whole count, which it keeps.
+  ///
+  /// With [limit] each core has that long to answer, and its call ends then.
+  Future<PanelStatusResponse> panelStatus({Duration? limit}) async {
+    final options = CallOptions(timeout: limit);
+    final status = await _onEngine((c) => c.panelStatus(Empty(), options: options));
+    final together = await _onFront(
+      (c) => c.panelMergeTraffic(PanelStoreTraffic(store: status.store, traffic: status.traffic), options: options),
+    );
+    final counts = {for (final item in together.traffic) item.id: item};
+    final pages = {for (final item in status.traffic) item.id: item};
+    final answer = status.deepCopy()..traffic.clear();
+    for (final id in {...pages.keys, ...counts.keys}) {
+      answer.traffic.add(
+        PanelTraffic(
+          id: id,
+          page: pages[id]?.page,
+          internetPage: pages[id]?.internetPage,
+          upload: counts[id]?.upload,
+          download: counts[id]?.download,
+        ),
+      );
+    }
+    return answer;
+  }
+
+  /// Sets the count of a user to zero; what the VPN's core has counted until now must not come back after it.
+  Future<void> panelResetTraffic(String id) async {
+    await panelStatus();
+    await _onFront((c) => c.panelResetTraffic(PanelUserID(id: id)));
+  }
+
+  /// Takes over what the VPN's core counted before it goes: until it runs again nobody can ask it. One that does not
+  /// answer is asked the next time, as its count stays.
+  Future<void> _keepPanelTraffic() async {
+    // the app's core is down while a phone has the app in the background: it is not set up for this
+    if (currentState is! CoreStarted || !_frontUp) return;
+    try {
+      if (!ref.read(ConfigOptions.allowConnectionFromLan)) return;
+      if (identical(core.bgClient, core.fgClient)) return;
+      // and the app's core may have to be set up first
+      await panelStatus(limit: const Duration(seconds: 1)).timeout(const Duration(seconds: 3));
+    } catch (e) {
+      loggy.debug("the panel's traffic is counted together the next time: ${e.runtimeType}");
+    }
+  }
+
+  /// [call] on the connection's core, or on the app's own while there is none.
+  Future<R> _onEngine<R>(Future<R> Function(CoreClient client) call) async {
+    if (currentState is! CoreStopped) {
+      try {
+        return await call(core.bgClient);
+      } on GrpcError catch (e) {
+        if (e.code != StatusCode.unavailable) rethrow;
+      }
+    }
+    return _onFront(call);
   }
 
   TaskEither<String, LANIPResponse> getLANIP() {

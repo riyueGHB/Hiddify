@@ -10,6 +10,7 @@ import 'package:hiddify/core/utils/json_converters.dart';
 import 'package:hiddify/core/utils/preferences_utils.dart';
 import 'package:hiddify/features/crash_report/notifier/trace_session_notifier.dart';
 import 'package:hiddify/features/log/model/log_level.dart';
+import 'package:hiddify/features/panel/notifier/panel_notifier.dart';
 import 'package:hiddify/features/profile/data/profile_parser.dart';
 import 'package:hiddify/features/route_rules/notifier/rules_notifier.dart';
 import 'package:hiddify/features/settings/data/app_proxy.dart';
@@ -399,6 +400,32 @@ abstract class ConfigOptions {
     validator: (value) => isPort(value.toString()),
   );
 
+  /// The servers of the people the connection is shared with (features/panel), while it is shared. The
+  /// plain one, SOCKS and HTTP, has the sharing port. Anyone on the network can read along, so it is off until the user
+  /// turns it on, knowing that.
+  static final panelSocks = PreferencesNotifier.create<bool, bool>("panel-socks", false);
+
+  static final panelHysteria2 = PreferencesNotifier.create<bool, bool>("panel-hysteria2", true);
+  static final panelHysteria2Port = _panelPort("panel-hysteria2-port", 12341);
+
+  static final panelVless = PreferencesNotifier.create<bool, bool>("panel-vless", true);
+  static final panelVlessPort = _panelPort("panel-vless-port", 12343);
+
+  static final panelShadowsocks = PreferencesNotifier.create<bool, bool>("panel-shadowsocks", true);
+  static final panelShadowsocksPort = _panelPort("panel-shadowsocks-port", 12344);
+
+  /// The port of the share pages, which every link has in it.
+  static final panelPagePort = _panelPort("panel-page-port", 12342);
+
+  static final panelIkev2 = PreferencesNotifier.create<bool, bool>("panel-ikev2", false);
+
+  /// Whether they may come from the internet too, at [panelHost].
+  static final panelInternet = PreferencesNotifier.create<bool, bool>("panel-internet", false);
+  static final panelHost = PreferencesNotifier.create<String, String>("panel-host", "");
+
+  static StateNotifierProvider<PreferencesNotifier<int, int>, int> _panelPort(String key, int port) =>
+      PreferencesNotifier.create<int, int>(key, port, validator: (value) => isPort(value.toString()));
+
   /// Whether the local port asks for the secret too; off by default, as browsers can not send a
   /// SOCKS5 password. Never as the system proxy, which can not pass one.
   static final localProxyAuth = PreferencesNotifier.create<bool, bool>("local-proxy-auth", false);
@@ -759,6 +786,10 @@ abstract class ConfigOptions {
     "lan-sharing-trusted-wifi",
     "lan-sharing-allowed-ips",
     "unblocker.psiphon.conduit-pairing-id",
+    "panel.users",
+    "panel.host",
+    "panel.keys",
+    "panel-host",
   };
 
   static final Map<String, StateNotifierProvider<PreferencesNotifier, dynamic>> preferences = {
@@ -814,6 +845,17 @@ abstract class ConfigOptions {
     "lan-sharing-allowed-ips": lanSharingAllowedIps,
     "lan-sharing-trusted-wifi": lanSharingTrustedWifi,
     "lan-sharing-trust-wired": lanSharingTrustWired,
+    "panel-socks": panelSocks,
+    "panel-hysteria2": panelHysteria2,
+    "panel-hysteria2-port": panelHysteria2Port,
+    "panel-vless": panelVless,
+    "panel-vless-port": panelVlessPort,
+    "panel-shadowsocks": panelShadowsocks,
+    "panel-shadowsocks-port": panelShadowsocksPort,
+    "panel-page-port": panelPagePort,
+    "panel-ikev2": panelIkev2,
+    "panel-internet": panelInternet,
+    "panel-host": panelHost,
     "local-proxy-auth": localProxyAuth,
     "local-proxy-in-vpn": localProxyInVpn,
     "enable-fake-dns": enableFakeDns,
@@ -937,6 +979,27 @@ abstract class ConfigOptions {
         : options;
   });
 
+  static SingboxPanelOption _panel(Ref ref) {
+    // asked of the core only while the connection is shared
+    final users = ref.watch(allowConnectionFromLan)
+        ? ref.watch(panelUsersNotifierProvider).value ?? const <SingboxPanelUser>[]
+        : const <SingboxPanelUser>[];
+    int port(StateNotifierProvider<PreferencesNotifier<bool, bool>, bool> on, StateNotifierProvider<PreferencesNotifier<int, int>, int> port) =>
+        ref.watch(on) ? ref.watch(port) : 0;
+    return SingboxPanelOption(
+      noProxy: !ref.watch(panelSocks),
+      hysteria2Port: port(panelHysteria2, panelHysteria2Port),
+      vlessPort: port(panelVless, panelVlessPort),
+      shadowsocksPort: port(panelShadowsocks, panelShadowsocksPort),
+      ikev2: ref.watch(panelIkev2),
+      internet: ref.watch(panelInternet),
+      host: ref.watch(panelHost),
+      pagePort: ref.watch(panelPagePort),
+      keys: users.isEmpty ? '' : ref.read(panelUsersNotifierProvider.notifier).keys,
+      users: users,
+    );
+  }
+
   static SingboxConfigOption _singboxConfigOptions(Ref ref) {
     final mode = ref.watch(serviceMode);
     final appProxy = PlatformUtils.isAndroid || ref.watch(defaultOutbound) == DefaultOutbound.block
@@ -1009,6 +1072,7 @@ abstract class ConfigOptions {
       lanSharingAllowedIps: ref.watch(lanSharingAllowedIps),
       lanSharingTrustedWifi: ref.watch(lanSharingTrustedWifi),
       lanSharingTrustWired: ref.watch(lanSharingTrustWired),
+      panel: _panel(ref),
       localProxyAuth: ref.watch(localProxyAuth),
       localProxyInVpn: ref.watch(localProxyInVpn),
       appProxyPort: appProxy?.port ?? 0,

@@ -94,7 +94,9 @@ not send. Any browser on the network can also open the address and send through 
 2. `ProfileParser.addRemote` or `updateRemote` downloads into `configs/<id>.tmp.json`:
    the core's `FetchUrl` (a Chrome TLS fingerprint), which tries its ways in turn: while connected the
    connection first (`HiddifyCoreService.connectionRoute`, see [core-link.md](core-link.md)),
-   then directly, then the fallbacks; at most `downloadAttempts` (2) rounds. An answer with fewer than 3
+   then directly, then the fallbacks; at most `downloadAttempts` (2) rounds. When the device's DNS has no
+   address for the server, or only that of a filter's page, the core asks an encrypted DNS (`fetch_dns.go` in hiddify-core), unless the
+   direct DNS in the settings is `local`. An answer with fewer than 3
    usable proxies, none, or a refusal (4xx, but 401, 407 and 429) makes the core ask again as
    `fallbackUserAgents` (Happ, mihomo, v2rayNG; `FetchUrlRequest.other_user_agents`), all at once, and keep the
    answer with the most usable proxies; the first one stays on a tie. Entries that only carry a message (on
@@ -274,6 +276,14 @@ with no profile, or one that is gone, whenever the active profile changes; `boot
   profile. The message of a removal says when others connected through it, and its undo restores them. The
   JSON view keeps the last good value of a proxy while a field the form reads has the wrong type
   (`wrongTypeField`).
+- **Sharing as links:** a profile without a subscription link, or one proxy, is shared as its configuration or as share
+  links (`ShareFormat` in `qr_code_dialog.dart`). The links come from the core's `ExportLinks` and start as they are,
+  so that other apps read them; they can be locked, sealed and disguised like a config, for Hiddify alone. Of the
+  disguises, `base64` (`base64Text`, made in Dart) is for both and is the one other apps read: it is not sealed for the
+  app, and a JSON is minified first. A text that is locked whole or has an opening password is base64 already, and
+  stays as it is. The core reads each
+  link again and compares it: options that links have no place for, and proxies without a link, are told above the
+  result. A subscription, whose link is shared already, and an encrypted profile are not offered as links.
 - **Sharing one proxy:** the ⋮ menu of a proxy in the config editor has "Share" (`singleProxyConfigOf`): the
   same dialog as the proxies page (copy JSON, QR, save), with that proxy alone and the proxies it dials through.
   A protected profile has no "Share" there (`ConfigEditor.canShare` from `ProfileLock.canShareConfig`), as on

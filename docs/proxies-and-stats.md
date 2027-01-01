@@ -21,12 +21,17 @@ hiddify-sing-box.
 ## The lists
 
 - `MainOutboundsNotifier` reads `HiddifyCoreService.watchActiveGroups` (`MainOutboundsInfo`);
-  `ProxiesOverviewNotifier` reads `watchGroups` (`OutboundsInfo`).
+  `ProxiesOverviewNotifier` reads `watchGroups` (`OutboundsInfo`). That full list has each proxy once, in the group
+  the user picks it from: the automatic groups tell only their selected proxy and `in_use`. The core writes it
+  proxy by proxy (`appendFullList` in hiddify-core `v2/hcore/proxy_list.go`), as a VPN on iOS has little memory.
 - Both watch `serviceRunningProvider` and `coreRestartSignalProvider`, give an empty list while not
   running, and subscribe again when the stream ends, with a back-off from 2 to 30 s.
 - The active server is the chain hop under extra security, otherwise the first item of the first
   group (`_activeOf`).
 - A delay is valid when `0 < d < 65000`: 0 means not tested, 65000 or more means a timeout.
+- The core's error of a failed proxy is shown as it comes, in the proxy dialog. Two errors also get a translated line that says
+  what to do, found by their text: a rejected REALITY client, and a server that the Psiphon unblocker does not reach
+  (`OutboundInfoCard.refusedByPsiphon`), which the health sheet says too (`ConnectionHealth.refusedByPsiphon`).
 - A proxy's flag: `ipinfo` is where it exits, `serverIpinfo` where its server is. The "Flag shows"
   menu (`ProxyFlagNotifier`, preference `proxies_flag`) picks one of these looks:
   - `bubble`, the default: the exit's flag, with the server's flag in a speech bubble on its corner
@@ -86,7 +91,9 @@ hiddify-sing-box.
   `keep-top-countries`. A subscription can set only `keep-top`. The core keeps the fastest in use
   and remembers the pings across restarts (hiddify-sing-box `keep_top`).
   The keep top footer shows for a profile of more than `bigProfileProxies` (50) proxies, or one
-  whose keep top or filter was chosen; its button and its chips open the same dialog.
+  whose keep top or filter was chosen; its button and its chips open the same dialog. A chip names
+  at most 2 kinds or 4 regions, then how many more ("VLESS · XHTTP +3"); how many proxies work and
+  fail has its own line under the figure.
 - **Deep search, service check, clear speed tests:** `StartDeepSearch`, `CheckServices` (a stream),
   `ClearSpeedTests`.
 
